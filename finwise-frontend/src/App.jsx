@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LayoutDashboard, TrendingDown, TrendingUp, FileText, Lightbulb, Calculator, MessageCircle, UserRound, LogOut } from 'lucide-react';
+import { LayoutDashboard, TrendingDown, TrendingUp, FileText, Lightbulb, Calculator, UserRound, LogOut } from 'lucide-react';
 import { cadastrar, entrar, sair, usuarioDaSessao, atualizarUsuario, useDb, uid } from './lib';
 import { Modal, Erros } from './ui';
 import Dashboard from './pages/Dashboard';
@@ -7,7 +7,6 @@ import Transacoes from './pages/Transacoes';
 import Relatorios from './pages/Relatorios';
 import Sugestoes, { PERFIS } from './pages/Sugestoes';
 import Simulador from './pages/Simulador';
-import WhatsApp from './pages/WhatsApp';
 
 const PAGINAS = [
   { id: 'dashboard', rot: 'Dashboard', Icon: LayoutDashboard },
@@ -16,7 +15,6 @@ const PAGINAS = [
   { id: 'relatorios', rot: 'Relatórios', Icon: FileText },
   { id: 'sugestoes', rot: 'Sugestões', Icon: Lightbulb },
   { id: 'simulador', rot: 'Simular investimento', Icon: Calculator },
-  { id: 'whatsapp', rot: 'WhatsApp', Icon: MessageCircle },
   { id: 'perfil', rot: 'Perfil', Icon: UserRound },
 ];
 
@@ -60,10 +58,10 @@ function Auth({ onAuth }) {
     <div className="auth">
       <div className="auth-lado">
         <h1>FinWise</h1>
-        <p>Saiba para onde vai o seu dinheiro. Registre gastos e receitas no site ou mandando uma mensagem no WhatsApp.</p>
+        <p>Saiba para onde vai o seu dinheiro. Registre gastos e receitas no site e, em breve, também pelo WhatsApp.</p>
         <ul>
           <li>Dashboard com saldo atual e projetado</li>
-          <li>Registro rápido pelo chatbot</li>
+          <li>Registro rápido pelo chatbot do WhatsApp (em breve)</li>
           <li>Simulador de investimentos e sugestões</li>
         </ul>
       </div>
@@ -93,7 +91,7 @@ function Onboarding({ onFim }) {
   const [perfil, setPerfil] = useState('moderado');
   const passos = [
     { t: 'Seu painel', c: 'O dashboard mostra o saldo atual, o saldo projetado e para onde vai o dinheiro. Use os filtros de mês e categoria para explorar.' },
-    { t: 'Registre pelo WhatsApp', c: 'Mande “gastei 45,90 no mercado” ou digite 1 para uma nova despesa. O chatbot registra e responde com o saldo do mês.' },
+    { t: 'WhatsApp em breve', c: 'Em breve você poderá registrar gastos e receitas mandando uma mensagem no WhatsApp. Já deixe seu número cadastrado no Perfil para o chatbot reconhecer você.' },
     { t: 'Qual é o seu perfil?', c: null },
   ];
   const p = passos[i];
@@ -159,7 +157,6 @@ function Shell({ user, setUser, toast }) {
         {pag === 'relatorios' && <Relatorios {...P} />}
         {pag === 'sugestoes' && <Sugestoes {...P} />}
         {pag === 'simulador' && <Simulador {...P} />}
-        {pag === 'whatsapp' && <WhatsApp {...P} />}
         {pag === 'perfil' && <Perfil user={user} setUser={setUser} toast={toast} />}
       </main>
       {!db.onboarded && <Onboarding onFim={(perfil) => update((d) => ({ ...d, onboarded: true, perfil }))} />}
