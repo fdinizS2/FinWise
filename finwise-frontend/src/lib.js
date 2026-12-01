@@ -60,7 +60,7 @@ export const CATEGORIAS_PADRAO = [
   { id: 'c6', descricao: 'Lazer', tipo: 'GASTO' },
   { id: 'c7', descricao: 'Saúde', tipo: 'GASTO' },
 ];
-const novoDb = () => ({ transacoes: [], categorias: CATEGORIAS_PADRAO, simulacoes: [], relatorios: [], chat: [], estado: null, perfil: 'moderado', onboarded: false });
+const novoDb = () => ({ transacoes: [], categorias: CATEGORIAS_PADRAO, simulacoes: [], relatorios: [], estado: null, perfil: 'moderado', onboarded: false });
 
 export function useDb(userId) {
   const [db, setDb] = useState(() => ({ ...novoDb(), ...get('fw_db_' + userId, {}) }));
