@@ -2,11 +2,29 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="FinWise: controle de gastos, receitas e investimentos com a regra 50-30-20." />
+    <meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c131c" media="(prefers-color-scheme: dark)" />
     <title>FinWise</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231559d6'/%3E%3Cpath d='M9 23V9h12v3.4h-8v2.5h7v3.3h-7V23z' fill='white'/%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      // Aplica tema, cor e sombras antes do primeiro paint (evita "piscar" ao recarregar).
+      (function () {
+        try {
+          var a = JSON.parse(localStorage.getItem('fw_aparencia') || '{}');
+          var tema = a.tema || 'sistema';
+          var escuro = tema === 'escuro' || (tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
+          var r = document.documentElement;
+          r.dataset.tema = escuro ? 'escuro' : 'claro';
+          r.dataset.cor = a.cor || 'azul';
+          r.dataset.sombra = a.sombra || 'suave';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

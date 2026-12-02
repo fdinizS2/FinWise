@@ -1,131 +1,144 @@
-import { useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
-import { Modal, Vazio, Erros } from '../ui';
-import { uid, hoje, brl, dataBR, validar } from '../lib';
+import { useState, useMemo } from 'react';
+import { Plus, Pencil, Trash2, Search, TrendingDown, TrendingUp } from 'lucide-react';
+import { Modal, Vazio, Situacao, maiuscula } from '../ui';
+import TransacaoForm from '../components/TransacaoForm';
+import { hoje, brl, dataBR, mesLabel, mesesComDados, aplicarTransacao } from '../lib';
 
 const ROT = {
-  GASTO: { titulo: 'Meus gastos', novo: 'Registrar gasto', vazio: 'Não há registros ainda. Registre seus gastos para consultá-los.', ok: ['Pago', 'Pendente'] },
-  ENTRADA: { titulo: 'Minhas receitas', novo: 'Registrar receita', vazio: 'Não há registros ainda. Registre suas receitas para consultá-las.', ok: ['Recebida', 'Prevista'] },
+  GASTO: {
+    titulo: 'Meus gastos', sub: 'Compras, contas e boletos. Clique na situação para marcar como pago.',
+    novo: 'Registrar gasto', vazio: 'Não há registros ainda. Registre seus gastos para consultá-los.',
+    ok: ['Pago', 'Pendente'], Icone: TrendingDown, salvo: 'Gasto registrado.', excluido: 'Gasto excluído.',
+  },
+  ENTRADA: {
+    titulo: 'Minhas receitas', sub: 'Salário, rendimentos e outras entradas. Clique na situação para marcar como recebida.',
+    novo: 'Registrar receita', vazio: 'Não há registros ainda. Registre suas receitas para consultá-las.',
+    ok: ['Recebida', 'Prevista'], Icone: TrendingUp, salvo: 'Receita registrada.', excluido: 'Receita excluída.',
+  },
 };
-
-function Form({ tipo, db, inicial, onSave, onClose }) {
-  const [f, setF] = useState(inicial || { tipo, valor: '', data: hoje(), categoriaId: '', descricao: '', recebido: true, dataVencimento: hoje(), pago: false });
-  const [nova, setNova] = useState('');
-  const [erros, setErros] = useState([]);
-  const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
-  const cats = db.categorias.filter((c) => c.tipo === tipo);
-  return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); onSave({ ...f, valor: Number(f.valor) }, nova.trim(), setErros); }}>
-      <div className="duas">
-        <label>Valor (R$)<input type="number" step="0.01" min="0.01" value={f.valor} onChange={(e) => set('valor', e.target.value)} autoFocus required /></label>
-        <label>Data<input type="date" value={f.data} onChange={(e) => set('data', e.target.value)} required /></label>
-      </div>
-      <label>Categoria
-        <select value={f.categoriaId} onChange={(e) => set('categoriaId', e.target.value)} disabled={!!nova}>
-          <option value="">Selecione…</option>
-          {cats.map((c) => <option key={c.id} value={c.id}>{c.descricao}</option>)}
-        </select>
-      </label>
-      <label>Ou crie uma nova categoria<input value={nova} onChange={(e) => setNova(e.target.value)} maxLength={80} placeholder="Ex.: Pets" /></label>
-      <label>Descrição<input value={f.descricao} onChange={(e) => set('descricao', e.target.value)} maxLength={255} /></label>
-      {tipo === 'ENTRADA' ? (
-        <label className="chk"><input type="checkbox" checked={f.recebido} onChange={(e) => set('recebido', e.target.checked)} /> Já recebi este valor</label>
-      ) : (
-        <div className="duas">
-          <label>Vencimento<input type="date" value={f.dataVencimento} onChange={(e) => set('dataVencimento', e.target.value)} required /></label>
-          <label className="chk"><input type="checkbox" checked={f.pago} onChange={(e) => set('pago', e.target.checked)} /> Já paguei</label>
-        </div>
-      )}
-      <Erros lista={erros} />
-      <div className="acoes"><button type="button" className="btn sec" onClick={onClose}>Cancelar</button><button className="btn">Salvar</button></div>
-    </form>
-  );
-}
 
 export default function Transacoes({ tipo, db, update, toast }) {
   const R = ROT[tipo];
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(null); // {} = novo, transação = edição
   const [mes, setMes] = useState('');
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
-  const campo = tipo === 'GASTO' ? 'pago' : 'recebido';
+  const gasto = tipo === 'GASTO';
+  const campo = gasto ? 'pago' : 'recebido';
   const nomeCat = (id) => db.categorias.find((c) => c.id === id)?.descricao || '—';
-  const todas = db.transacoes.filter((t) => t.tipo === tipo);
-  const lista = todas
-    .filter((t) => (!mes || t.data.slice(0, 7) === mes) && (!cat || t.categoriaId === cat) && (!q || (t.descricao || '').toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => b.data.localeCompare(a.data));
+  const todas = useMemo(() => db.transacoes.filter((t) => t.tipo === tipo), [db.transacoes, tipo]);
+  const meses = useMemo(() => mesesComDados(todas), [todas]);
+  const lista = useMemo(() => {
+    const busca = q.trim().toLowerCase();
+    return todas
+      .filter((t) => (!mes || t.data.slice(0, 7) === mes) && (!cat || t.categoriaId === cat)
+        && (!busca || (t.descricao || '').toLowerCase().includes(busca) || nomeCat(t.categoriaId).toLowerCase().includes(busca)))
+      .sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  }, [todas, mes, cat, q, db.categorias]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = lista.reduce((s, t) => s + t.valor, 0);
+  const pendente = lista.filter((t) => !t[campo]).reduce((s, t) => s + t.valor, 0);
 
-  const salvar = (f, nova, setErros) => {
-    let categorias = db.categorias, categoriaId = f.categoriaId;
-    if (nova) {
-      const ex = categorias.find((c) => c.tipo === tipo && c.descricao.toLowerCase() === nova.toLowerCase());
-      if (ex) categoriaId = ex.id;
-      else { const c = { id: uid(), descricao: nova, tipo }; categorias = [...categorias, c]; categoriaId = c.id; }
-    }
-    const t = { ...f, categoriaId, tipo };
-    if (tipo === 'ENTRADA') { delete t.dataVencimento; delete t.pago; } else delete t.recebido;
-    const erros = validar(t, categorias);
-    if (erros.length) return setErros(erros);
-    update((d) => ({ ...d, categorias, transacoes: f.id ? d.transacoes.map((x) => (x.id === f.id ? { ...x, ...t } : x)) : [...d.transacoes, { ...t, id: uid(), origem: 'web', criadoEm: new Date().toISOString() }] }));
-    toast(f.id ? 'Registro atualizado com sucesso.' : 'Registro salvo com sucesso.');
-    setModal(null);
+  const salvar = (fechar) => (f, nova) => {
+    const r = aplicarTransacao(db, { ...f, tipo }, nova);
+    if (r.erros.length) return r.erros;
+    update((d) => aplicarTransacao(d, { ...f, tipo }, nova).db);
+    toast(f.id ? 'Alterações salvas.' : R.salvo);
+    fechar();
+    return [];
   };
+  // Excluir não pede confirmação: o aviso oferece "Desfazer", que é mais rápido e igualmente seguro.
   const excluir = (t) => {
-    if (!window.confirm('Excluir este registro?')) return;
     update((d) => ({ ...d, transacoes: d.transacoes.filter((x) => x.id !== t.id) }));
-    toast('Registro excluído.');
+    toast(R.excluido, 'ok', { rot: 'Desfazer', fn: () => update((d) => (d.transacoes.some((x) => x.id === t.id) ? d : { ...d, transacoes: [...d.transacoes, t] })) });
   };
   const alternar = (t) => update((d) => ({ ...d, transacoes: d.transacoes.map((x) => (x.id === t.id ? { ...x, [campo]: !x[campo] } : x)) }));
+  const limpar = () => { setMes(''); setCat(''); setQ(''); };
 
   return (
     <>
-      <header className="topo">
-        <h1>{R.titulo}</h1>
-        <button className="btn" onClick={() => setModal({})}><Plus size={16} /> {R.novo}</button>
+      <header className="cabecalho">
+        <div><h1>{R.titulo}</h1><p>{R.sub}</p></div>
+        <button type="button" className="btn" onClick={() => setModal({})}><Plus size={17} />{R.novo}</button>
       </header>
 
-      {todas.length === 0 ? <Vazio>{R.vazio}</Vazio> : (
+      {todas.length === 0 ? (
+        <Vazio icone={R.Icone} titulo="Nada por aqui ainda" acao={<button type="button" className="btn" onClick={() => setModal({})}><Plus size={16} />{R.novo}</button>}>
+          {R.vazio}
+        </Vazio>
+      ) : (
         <>
-          <div className="filtros">
-            <input type="month" value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mês" />
-            <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Categoria">
-              <option value="">Todas as categorias</option>
-              {db.categorias.filter((c) => c.tipo === tipo).map((c) => <option key={c.id} value={c.id}>{c.descricao}</option>)}
-            </select>
-            <input type="search" placeholder="Buscar descrição" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="barra-filtros">
+            <div className="filtros">
+              <select value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Filtrar por mês">
+                <option value="">Todos os meses</option>
+                {meses.map((m) => <option key={m} value={m}>{maiuscula(mesLabel(m))}</option>)}
+              </select>
+              <select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filtrar por categoria">
+                <option value="">Todas as categorias</option>
+                {db.categorias.filter((c) => c.tipo === tipo).map((c) => <option key={c.id} value={c.id}>{c.descricao}</option>)}
+              </select>
+            </div>
+            <div className="busca">
+              <Search size={16} />
+              <input type="search" placeholder="Buscar por descrição ou categoria" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
+            </div>
           </div>
-          <div className="card tabela-wrap">
-            <table className="tabela">
-              <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th>{tipo === 'GASTO' && <th>Vencimento</th>}<th className="dir">Valor</th><th>Situação</th><th /></tr></thead>
-              <tbody>
-                {lista.map((t) => {
-                  const ok = t[campo];
-                  const vencido = tipo === 'GASTO' && !ok && t.dataVencimento < hoje();
-                  return (
-                    <tr key={t.id}>
-                      <td>{dataBR(t.data)}</td>
-                      <td>{t.descricao || '—'}{t.origem === 'whatsapp' && <span className="tag">WhatsApp</span>}</td>
-                      <td>{nomeCat(t.categoriaId)}</td>
-                      {tipo === 'GASTO' && <td>{dataBR(t.dataVencimento)}</td>}
-                      <td className="dir num">{brl(t.valor)}</td>
-                      <td><button className={'badge ' + (ok ? 'ok' : vencido ? 'venc' : 'pend')} onClick={() => alternar(t)} title="Clique para alterar">{ok ? R.ok[0] : vencido ? 'Vencido' : R.ok[1]}</button></td>
-                      <td className="dir nowrap">
-                        <button className="icon" onClick={() => setModal(t)} aria-label="Editar"><Pencil size={16} /></button>
-                        <button className="icon" onClick={() => excluir(t)} aria-label="Excluir"><Trash2 size={16} /></button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {lista.length === 0 && <p className="mut pad">Nenhum registro com esses filtros.</p>}
+
+          <div className="painel">
+            {lista.length === 0 ? (
+              <div className="painel-corpo" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+                <p className="mut">Nenhum registro com esses filtros.</p>
+                <button type="button" className="link" onClick={limpar}>Limpar filtros</button>
+              </div>
+            ) : (
+              <>
+                <div className="tabela-wrap">
+                  <table className="tabela responsiva">
+                    <thead>
+                      <tr>
+                        <th>Data</th><th>Descrição</th><th>Categoria</th>{gasto && <th>Vencimento</th>}
+                        <th className="dir">Valor</th><th>Situação</th><th><span className="sr">Ações</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lista.map((t) => {
+                        const ok = !!t[campo];
+                        const vencido = gasto && !ok && (t.dataVencimento || t.data) < hoje();
+                        return (
+                          <tr key={t.id}>
+                            <td data-col="data" className="num nowrap">{dataBR(t.data)}</td>
+                            <td data-col="desc" className="desc-col">
+                              <span>{t.descricao || nomeCat(t.categoriaId)}{t.origem === 'whatsapp' && <> <span className="selo whats">WhatsApp</span></>}</span>
+                            </td>
+                            <td data-col="cat">{nomeCat(t.categoriaId)}<span className="so-cel">, {dataBR(t.data).slice(0, 5)}</span></td>
+                            {gasto && <td data-col="venc" className="num nowrap">{dataBR(t.dataVencimento)}</td>}
+                            <td data-col="valor" className="dir valor">{brl(t.valor)}</td>
+                            <td data-col="sit">
+                              <Situacao estado={ok ? 'ok' : vencido ? 'venc' : 'pend'} texto={ok ? R.ok[0] : vencido ? 'Vencido' : R.ok[1]} onClick={() => alternar(t)} />
+                            </td>
+                            <td data-col="acoes" className="acoes-linha">
+                              <button type="button" className="icone" onClick={() => setModal(t)} aria-label={`Editar ${t.descricao || 'registro'}`}><Pencil size={16} /></button>
+                              <button type="button" className="icone" onClick={() => excluir(t)} aria-label={`Excluir ${t.descricao || 'registro'}`}><Trash2 size={16} /></button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="rodape-tabela">
+                  <span>{lista.length} {lista.length === 1 ? 'registro' : 'registros'}</span>
+                  <span>Total <b>{brl(total)}</b>{pendente > 0 && <>, {gasto ? 'a pagar' : 'a receber'} <b>{brl(pendente)}</b></>}</span>
+                </div>
+              </>
+            )}
           </div>
         </>
       )}
 
       {modal && (
-        <Modal titulo={modal.id ? 'Editar registro' : R.novo} onClose={() => setModal(null)}>
-          <Form tipo={tipo} db={db} inicial={modal.id ? modal : null} onSave={salvar} onClose={() => setModal(null)} />
+        <Modal titulo={modal.id ? (gasto ? 'Editar gasto' : 'Editar receita') : R.novo} onClose={() => setModal(null)}>
+          {(fechar) => <TransacaoForm tipo={tipo} categorias={db.categorias} inicial={modal.id ? modal : null} onSalvar={salvar(fechar)} onCancelar={fechar} />}
         </Modal>
       )}
     </>
