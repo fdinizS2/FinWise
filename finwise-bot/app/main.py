@@ -16,6 +16,7 @@ from .bot import processar
 from .config import settings
 from .whatsapp import enviar_texto
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("finwise")
 
 
@@ -93,6 +94,7 @@ async def twilio_webhook(request: Request, tarefas: BackgroundTasks):
     if settings.twilio_auth_token:
         url = settings.twilio_webhook_url or str(request.url)
         if not twilio.assinatura_valida(url, params, request.headers.get("X-Twilio-Signature"), settings.twilio_auth_token):
+            log.warning("Twilio: assinatura inválida (URL usada na conferência: %s)", url)
             raise HTTPException(status_code=403, detail="assinatura inválida")
     elif not settings.dev_mode:
         raise HTTPException(status_code=403, detail="TWILIO_AUTH_TOKEN não configurado")
@@ -101,10 +103,12 @@ async def twilio_webhook(request: Request, tarefas: BackgroundTasks):
 
     # Áudio ou foto: responde 200 já e processa em segundo plano (resultado volta pela API do Twilio)
     if int(params.get("NumMedia", "0") or 0) > 0 and params.get("MediaUrl0"):
+        log.info("Twilio: mídia %s recebida (%s), processando em segundo plano",
+                 (params.get("MessageSid") or "")[-6:], params.get("MediaContentType0", ""))
         tarefas.add_task(midia.tratar_midia_twilio, params.get("From", ""), params.get("To", ""), numero,
                          params.get("MessageSid") or uuid.uuid4().hex,
                          params.get("MediaContentType0", ""), params["MediaUrl0"])
-        return Response(content=twilio.twiml([]), media_type="application/xml")
+        return Response(content=twilio.twiml([]), media_type="text/xml")
 
     texto = params.get("Body", "").strip() or None  # mídia sem legenda cai em "só entendo texto"
     sid = params.get("MessageSid") or uuid.uuid4().hex  # RI003: o Twilio pode reenviar a mesma mensagem
@@ -121,7 +125,9 @@ async def twilio_webhook(request: Request, tarefas: BackgroundTasks):
     except Exception:
         log.exception("Erro ao tratar mensagem %s", sid)
         respostas = ["Tive um problema para processar sua mensagem. Tente de novo em instantes."]
-    return Response(content=twilio.twiml(respostas), media_type="application/xml")
+    log.info("Twilio: texto %s -> %d resposta(s); início=%r", sid[-6:], len(respostas),
+             respostas[0][:30] if respostas else None)
+    return Response(content=twilio.twiml(respostas), media_type="text/xml")
 
 
 # ---------- rotas de desenvolvimento (DEV_MODE=1) ----------
