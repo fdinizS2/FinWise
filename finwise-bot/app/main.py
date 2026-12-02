@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from starlette.concurrency import run_in_threadpool
 
-from . import db, twilio
+from . import db, midia, twilio
 from .bot import processar
 from .config import settings
 from .whatsapp import enviar_texto
@@ -87,7 +87,7 @@ async def receber(request: Request, tarefas: BackgroundTasks):
 
 # ---------- Twilio (sandbox do WhatsApp) ----------
 @app.post("/twilio/webhook")
-async def twilio_webhook(request: Request):
+async def twilio_webhook(request: Request, tarefas: BackgroundTasks):
     corpo = await request.body()
     params = twilio.parse_form(corpo)
     if settings.twilio_auth_token:
@@ -98,6 +98,14 @@ async def twilio_webhook(request: Request):
         raise HTTPException(status_code=403, detail="TWILIO_AUTH_TOKEN não configurado")
 
     numero = twilio.numero_de(params)
+
+    # Áudio ou foto: responde 200 já e processa em segundo plano (resultado volta pela API do Twilio)
+    if int(params.get("NumMedia", "0") or 0) > 0 and params.get("MediaUrl0"):
+        tarefas.add_task(midia.tratar_midia_twilio, params.get("From", ""), params.get("To", ""), numero,
+                         params.get("MessageSid") or uuid.uuid4().hex,
+                         params.get("MediaContentType0", ""), params["MediaUrl0"])
+        return Response(content=twilio.twiml([]), media_type="application/xml")
+
     texto = params.get("Body", "").strip() or None  # mídia sem legenda cai em "só entendo texto"
     sid = params.get("MessageSid") or uuid.uuid4().hex  # RI003: o Twilio pode reenviar a mesma mensagem
 
