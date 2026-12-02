@@ -1,49 +1,64 @@
 import { useState, useRef, useEffect } from 'react';
-import { Send, RotateCw } from 'lucide-react';
+import { Send, RotateCw, MessageCircle, Info, Trash2 } from 'lucide-react';
 import { processar } from '../bot';
 import { uid } from '../lib';
 
-export default function WhatsApp({ db, update, user, toast }) {
+// Prévia do chatbot do WhatsApp rodando no navegador.
+// No sistema final as mensagens chegam ao backend por webhook e aparecem aqui e no painel.
+export default function Assistente({ db, update, user, toast, ir }) {
   const [numero, setNumero] = useState(user.telefone || '');
   const [txt, setTxt] = useState('');
   const fim = useRef(null);
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [db.chat.length]);
+  const chat = db.chat || [];
+  useEffect(() => { fim.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [chat.length]);
 
   const enviar = (texto, wamid = uid()) => {
     if (!texto.trim()) return;
     // RI003: o mesmo wamid reenviado pelo WhatsApp não gera nova transação
-    if (db.chat.some((m) => m.de === 'user' && m.wamid === wamid)) return toast('Mensagem repetida ignorada: nenhuma transação duplicada.', 'erro');
-    update((d) => processar(d, { numero, texto: texto.trim(), wamid }, user));
+    if (chat.some((m) => m.de === 'user' && m.wamid === wamid)) return toast('Mensagem repetida ignorada: nenhuma transação duplicada.', 'erro');
+    update((d) => processar({ ...d, chat: d.chat || [] }, { numero, texto: texto.trim(), wamid }, user));
     setTxt('');
+  };
+  const limpar = () => {
+    const antes = chat;
+    update((d) => ({ ...d, chat: [], estado: null }));
+    toast('Conversa apagada. Os registros continuam salvos.', 'ok', { rot: 'Desfazer', fn: () => update((d) => ({ ...d, chat: antes })) });
   };
 
   return (
     <>
-      <header className="topo"><div><h1>Chatbot WhatsApp</h1><p className="mut">Simulador do canal. No sistema final, as mensagens chegam ao backend por webhook e os dados aparecem aqui e no dashboard.</p></div></header>
-      {!user.telefone && <div className="aviso-box">Seu perfil ainda não tem telefone. Cadastre-o em Perfil para o chatbot reconhecer você.</div>}
-      <div className="zap">
-        <div className="zap-top">
-          <b>FinWise</b>
-          <label>Seu número<input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="5511999999999" /></label>
+      <header className="cabecalho">
+        <div><h1>Assistente</h1><p>Prévia do chatbot do WhatsApp. Registre gastos e consulte o saldo escrevendo como numa conversa.</p></div>
+      </header>
+      {!user.telefone && (
+        <div className="caixa-aviso"><Info size={17} /><span>Seu perfil ainda não tem WhatsApp. <button type="button" className="link" onClick={() => ir('perfil')}>Cadastre o número</button> para o assistente reconhecer você e registrar os lançamentos.</span></div>
+      )}
+      <section className="painel chat">
+        <div className="chat-topo">
+          <span className="avatar"><MessageCircle size={17} /></span>
+          <div><b>FinWise</b><small>Responde na hora</small></div>
+          <label className="esconder-cel">Seu número<input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="5511999999999" inputMode="tel" /></label>
+          {chat.length > 0 && <button type="button" className="icone" onClick={limpar} aria-label="Apagar conversa"><Trash2 size={16} /></button>}
         </div>
-        <div className="zap-msgs">
-          {db.chat.length === 0 && <p className="mut centro">Envie “menu” para começar.</p>}
-          {db.chat.map((m) => (
+        <div className="chat-msgs" role="log" aria-live="polite">
+          {chat.length === 0 && <p className="chat-vazio">Envie “menu” para ver as opções, ou escreva direto: “gastei 45,90 no mercado”.</p>}
+          {chat.map((m) => (
             <div key={m.id} className={'bolha ' + (m.de === 'user' ? 'eu' : 'bot')}>
               {m.texto}
-              <small>{new Date(m.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                {m.de === 'user' && <button className="reenv" onClick={() => enviar(m.texto, m.wamid)} title="Simular reenvio do mesmo webhook"><RotateCw size={11} /></button>}
+              <small>
+                {new Date(m.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                {m.de === 'user' && <button type="button" className="reenv" onClick={() => enviar(m.texto, m.wamid)} title="Simular reenvio da mesma mensagem pelo webhook" aria-label="Reenviar mesma mensagem"><RotateCw size={11} /></button>}
               </small>
             </div>
           ))}
           <div ref={fim} />
         </div>
-        <div className="zap-rapido">{['menu', '1', '2', '3', '4'].map((x) => <button key={x} onClick={() => enviar(x)}>{x}</button>)}</div>
-        <form className="zap-form" onSubmit={(e) => { e.preventDefault(); enviar(txt); }}>
-          <input value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Digite uma mensagem" aria-label="Mensagem" />
-          <button className="btn" aria-label="Enviar"><Send size={16} /></button>
+        <div className="chat-rapido">{['menu', '1', '2', '3', '4', 'gastei 32 no almoço', 'recebi 500 de freelance'].map((x) => <button type="button" key={x} onClick={() => enviar(x)}>{x}</button>)}</div>
+        <form className="chat-form" onSubmit={(e) => { e.preventDefault(); enviar(txt); }}>
+          <input value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Escreva uma mensagem" aria-label="Mensagem" enterKeyHint="send" />
+          <button className="btn" aria-label="Enviar" disabled={!txt.trim()}><Send size={17} /></button>
         </form>
-      </div>
+      </section>
     </>
   );
 }
