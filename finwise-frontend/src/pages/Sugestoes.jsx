@@ -63,7 +63,7 @@ function gerar(db, user) {
 
 const ICONES = { alerta: AlertTriangle, ok: CheckCircle2, dica: Lightbulb };
 
-export default function Sugestoes({ db, update, user }) {
+export default function Sugestoes({ db, acoes, user }) {
   const [res, setRes] = useState(null);
   const perfil = db.perfil in PERFIS ? db.perfil : 'moderado';
   return (
@@ -78,7 +78,7 @@ export default function Sugestoes({ db, update, user }) {
           <div className="perfis" role="radiogroup" aria-label="Perfil de investidor">
             {Object.entries(PERFIS).map(([k, p]) => (
               <label key={k} className={'perfil' + (perfil === k ? ' sel' : '')}>
-                <input type="radio" name="perfil" checked={perfil === k} onChange={() => { update((d) => ({ ...d, perfil: k })); setRes(null); }} />
+                <input type="radio" name="perfil" checked={perfil === k} onChange={() => { acoes.preferencias({ perfilInvestidor: k }); setRes(null); }} />
                 <b>{p.nome}<span className="marcador" /></b><span>{p.desc}</span>
               </label>
             ))}

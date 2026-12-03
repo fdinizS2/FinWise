@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Calculator, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { Modal, Vazio, Erros, ValorHeroi, useLargura } from '../ui';
-import { uid, brl } from '../lib';
-import { TIPOS, MERCADO, defaultsDoTipo, validarEntrada, simularInvestimento, compararTodos } from '../investimentos';
+import { brl } from '../lib';
+import { TIPOS, MERCADO, defaultsDoTipo, validarEntrada } from '../investimentos';
 
 const VAZIO = { tipo: 'cdb', aporteInicial: '0', aporteMensal: '', prazo: '' };
 const pct = (v, d = 2) => (v == null ? '—' : v.toFixed(d).replace('.', ',') + '%');
@@ -48,7 +48,7 @@ function Evolucao({ serie }) {
   );
 }
 
-export default function Simulador({ db, update, toast }) {
+export default function Simulador({ db, acoes, toast }) {
   const [aberto, setAberto] = useState(false);
   const [f, setF] = useState(VAZIO);
   const [params, setParams] = useState(defaultsDoTipo(VAZIO.tipo));
@@ -56,6 +56,7 @@ export default function Simulador({ db, update, toast }) {
   const [erros, setErros] = useState([]);
   const [res, setRes] = useState(null);
   const [editId, setEditId] = useState(null); // simulação aberta: null = nova
+  const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   const tipo = TIPOS[f.tipo];
 
@@ -66,44 +67,32 @@ export default function Simulador({ db, update, toast }) {
     mercado: Object.fromEntries(Object.entries(mercado).map(([k, v]) => [k, v === '' ? NaN : Number(v)])),
   });
 
-  const calcular = (e) => {
+  // O cálculo é feito pela API (MotorSimulacao, em Java) e a simulação já volta salva no histórico.
+  const calcular = async (e) => {
     e.preventDefault();
+    if (busy) return;
     const en = entrada();
     const er = validarEntrada(f.tipo, en);
     if (er.length) return setErros(er);
+    setBusy(true);
+    const r = await acoes.salvarSimulacao({ tipo: f.tipo, ...en }, editId);
+    setBusy(false);
+    if (r.erros.length) return setErros(r.erros);
     setErros([]);
-    const r = simularInvestimento(f.tipo, en);
-    // o comparativo usa os parâmetros-padrão de cada tipo, mas as premissas de mercado informadas
-    setRes({ r, comparativo: compararTodos({ ...en, params: undefined }) });
-        // se uma simulação já está aberta, atualiza ela; senão cria uma nova
-    const id = editId || uid();
-    const agora = new Date().toISOString();
-    update((d) => {
-      const antiga = d.simulacoes.find((s) => s.id === id);
-      const nova = { id, criadoEm: antiga?.criadoEm || agora, atualizadoEm: agora, tipo: f.tipo, aporteInicial: en.aporteInicial, aporteMensal: en.aporteMensal, prazo: en.prazo, params: r.params, mercado: r.mercado, investido: r.investido, bruto: r.bruto, ir: r.ir, liquido: r.liquido };
-      // remove a versão antiga e coloca a atualizada no topo
-      return { ...d, simulacoes: [nova, ...d.simulacoes.filter((s) => s.id !== id)].slice(0, 20) };
-    });
-    setEditId(id); // "Alterar dados" + calcular de novo também atualiza, não duplica
+    setRes({ r: r.resultado, comparativo: r.comparativo });
+    setEditId(r.simulacao.id); // "Alterar dados" + calcular de novo atualiza esta mesma simulação, sem duplicar
   };
-    const limpar = () => { setRes(null); setErros([]); setF(VAZIO); setParams(defaultsDoTipo(VAZIO.tipo)); setMercado(mercadoTexto(MERCADO)); setEditId(null); };
+  const limpar = () => { setRes(null); setErros([]); setF(VAZIO); setParams(defaultsDoTipo(VAZIO.tipo)); setMercado(mercadoTexto(MERCADO)); setEditId(null); };
   const fechar = () => { setAberto(false); limpar(); };
   const repetir = (s) => { // reabre o formulário com os dados de uma simulação antiga
     setF({ tipo: s.tipo in TIPOS ? s.tipo : 'cdb', aporteInicial: String(s.aporteInicial), aporteMensal: String(s.aporteMensal), prazo: String(s.prazo) });
     setParams(s.params && s.tipo in TIPOS ? Object.fromEntries(Object.entries(s.params).map(([k, v]) => [k, String(v)])) : defaultsDoTipo('cdb'));
     if (s.mercado) setMercado(mercadoTexto(s.mercado));
-        setEditId(s.id); // marca qual simulação está sendo editada
+    setEditId(s.id); // marca qual simulação está sendo editada
     setRes(null); setAberto(true);
   };
-  const excluir = (s) => {
-    update((d) => ({ ...d, simulacoes: d.simulacoes.filter((x) => x.id !== s.id) }));
-    toast('Simulação excluída.', 'ok', {
-      rot: 'Desfazer',
-      fn: () => update((d) => (d.simulacoes.some((x) => x.id === s.id) ? d : {
-        ...d,
-        simulacoes: [s, ...d.simulacoes].sort((a, b) => (b.atualizadoEm || b.criadoEm).localeCompare(a.atualizadoEm || a.criadoEm)),
-      })),
-    });
+  const excluir = async (s) => {
+    if (await acoes.excluirSimulacao(s)) toast('Simulação excluída.', 'ok', { rot: 'Desfazer', fn: () => acoes.restaurarSimulacao(s) });
   };
   return (
     <>
@@ -125,7 +114,7 @@ export default function Simulador({ db, update, toast }) {
                 <thead><tr><th>Data</th><th>Investimento</th><th className="dir">Aporte inicial</th><th className="dir">Aporte mensal</th><th className="dir">Prazo</th><th className="dir">Valor líquido</th><th /></tr></thead>
                 <tbody>{db.simulacoes.map((s) => (
                   <tr key={s.id} onClick={() => repetir(s)} style={{ cursor: 'pointer' }}>
-                                        <td className="num nowrap">{new Date(s.atualizadoEm || s.criadoEm).toLocaleDateString('pt-BR')}</td>
+                    <td className="num nowrap">{new Date(s.atualizadoEm || s.criadoEm).toLocaleDateString('pt-BR')}</td>
                     <td>{s.tipo ? TIPOS[s.tipo]?.nome : `Juros compostos (${String(s.taxa).replace('.', ',')}% a.m.)`}</td>
                     <td className="dir num nowrap">{brl(s.aporteInicial)}</td>
                     <td className="dir num nowrap">{brl(s.aporteMensal)}</td>
@@ -173,7 +162,7 @@ export default function Simulador({ db, update, toast }) {
                 </div>
               </details>
               <Erros lista={erros} />
-              <div className="acoes"><button type="button" className="btn sec" onClick={sair}>Cancelar</button><button className="btn">Calcular</button></div>
+              <div className="acoes"><button type="button" className="btn sec" onClick={sair}>Cancelar</button><button className="btn" disabled={busy}>{busy ? 'Calculando…' : 'Calcular'}</button></div>
             </form>
           )}
         </Modal>
@@ -182,7 +171,7 @@ export default function Simulador({ db, update, toast }) {
       {aberto && res && <Resultado {...res} onNova={() => setRes(null)} onFechar={() => { fechar(); toast('Simulação salva no histórico.'); }} />}
     </>
   );
-};
+}
 
 function Resultado({ r, comparativo, onNova, onFechar }) {
   const t = TIPOS[r.tipo];

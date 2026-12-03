@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FileText, Download, Share2, Eye, Trash2 } from 'lucide-react';
 import { Modal, Vazio, SeletorMes, Erros, maiuscula } from '../ui';
-import { uid, consolidar, brl, dataBR, mesAtual, mesLabel } from '../lib';
+import { brl, dataBR, mesAtual, mesLabel } from '../lib';
 
 const periodo = (r) => maiuscula(r.de === r.ate ? mesLabel(r.de) : `${mesLabel(r.de)} a ${mesLabel(r.ate)}`);
 const resumoTexto = (r) => `FinWise: ${periodo(r)}\nReceitas: ${brl(r.totalEntradas)}\nDespesas: ${brl(r.totalGastos)}\nSaldo atual: ${brl(r.saldoAtual)}\nSaldo projetado: ${brl(r.saldoProjetado)}`;
@@ -30,27 +30,27 @@ async function copiar(texto) {
   return ok;
 }
 
-export default function Relatorios({ db, update, toast }) {
+export default function Relatorios({ db, acoes, toast }) {
   const [gerando, setGerando] = useState(false);
   const [de, setDe] = useState(mesAtual());
   const [ate, setAte] = useState(mesAtual());
   const [erros, setErros] = useState([]);
   const [ver, setVer] = useState(null);
   const [filtro, setFiltro] = useState('');
-  const nome = (id) => db.categorias.find((c) => c.id === id)?.descricao || '—';
+  const [busy, setBusy] = useState(false);
 
-  const gerar = (fechar) => (e) => {
+  // O relatório é montado e guardado pela API (foto do período no momento em que foi gerado).
+  const gerar = (fechar) => async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (de > ate) return setErros(['O mês inicial precisa ser igual ou anterior ao mês final.']);
-    const txs = db.transacoes.filter((t) => { const m = t.data.slice(0, 7); return m >= de && m <= ate; }).sort((a, b) => a.data.localeCompare(b.data));
-    const r = {
-      id: uid(), criadoEm: new Date().toISOString(), de, ate, ...consolidar(txs),
-      itens: txs.map((t) => ({ data: t.data, tipo: t.tipo, categoria: nome(t.categoriaId), descricao: t.descricao || '', valor: t.valor, situacao: t.tipo === 'ENTRADA' ? (t.recebido ? 'Recebida' : 'Prevista') : (t.pago ? 'Paga' : 'Pendente') })),
-    };
-    update((d) => ({ ...d, relatorios: [r, ...d.relatorios] }));
+    setBusy(true);
+    const r = await acoes.gerarRelatorio(de, ate);
+    setBusy(false);
+    if (r.erros.length) return setErros(r.erros);
     setErros([]);
     fechar();
-    toast(txs.length ? 'Relatório gerado.' : 'Relatório gerado, mas o período não tem movimentações.');
+    toast(r.relatorio.itens.length ? 'Relatório gerado.' : 'Relatório gerado, mas o período não tem movimentações.');
   };
 
   const compartilhar = async (r) => {
@@ -62,9 +62,9 @@ export default function Relatorios({ db, update, toast }) {
     if (await copiar(texto)) toast('Resumo copiado. Cole onde quiser compartilhar.');
     else toast('Não foi possível copiar. Use "Exportar" para baixar o relatório.', 'erro');
   };
-  const excluir = (r) => {
-    update((d) => ({ ...d, relatorios: d.relatorios.filter((x) => x.id !== r.id) }));
-    toast('Relatório excluído.', 'ok', { rot: 'Desfazer', fn: () => update((d) => (d.relatorios.some((x) => x.id === r.id) ? d : { ...d, relatorios: [r, ...d.relatorios].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)) })) });
+  const excluir = async (r) => {
+    // "Desfazer" gera de novo o relatório do mesmo período.
+    if (await acoes.excluirRelatorio(r)) toast('Relatório excluído.', 'ok', { rot: 'Desfazer', fn: () => acoes.gerarRelatorio(r.de, r.ate) });
   };
 
   const mesesFiltro = [...new Set(db.relatorios.flatMap((r) => [r.de, r.ate]))].sort().reverse();
@@ -124,7 +124,7 @@ export default function Relatorios({ db, update, toast }) {
               <div className="campo"><span className="rotulo">De</span><SeletorMes valor={de} onChange={setDe} rotulo="Mês inicial" /></div>
               <div className="campo"><span className="rotulo">Até</span><SeletorMes valor={ate} onChange={setAte} rotulo="Mês final" /></div>
               <Erros lista={erros} />
-              <div className="acoes"><button type="button" className="btn sec" onClick={fechar}>Cancelar</button><button className="btn">Gerar relatório</button></div>
+              <div className="acoes"><button type="button" className="btn sec" onClick={fechar}>Cancelar</button><button className="btn" disabled={busy}>{busy ? 'Gerando…' : 'Gerar relatório'}</button></div>
             </form>
           )}
         </Modal>

@@ -60,7 +60,7 @@ function GraficoMeses({ serie, mes }) {
   );
 }
 
-export default function Dashboard({ db, user, update, toast, ir, novo }) {
+export default function Dashboard({ db, user, acoes, toast, ir, novo }) {
   const [mes, setMes] = useState(mesAtual());
   const [cat, setCat] = useState('');
   const nomeCat = (id) => db.categorias.find((x) => x.id === id)?.descricao || 'Sem categoria';
@@ -85,9 +85,8 @@ export default function Dashboard({ db, user, update, toast, ir, novo }) {
     .filter((t) => t.tipo === 'GASTO' && !t.pago)
     .sort((a, b) => (a.dataVencimento || a.data).localeCompare(b.dataVencimento || b.data))
     .slice(0, 6);
-  const pagar = (t) => {
-    update((d) => ({ ...d, transacoes: d.transacoes.map((x) => (x.id === t.id ? { ...x, pago: true } : x)) }));
-    toast('Conta marcada como paga.', 'ok', { rot: 'Desfazer', fn: () => update((d) => ({ ...d, transacoes: d.transacoes.map((x) => (x.id === t.id ? { ...x, pago: false } : x)) })) });
+  const pagar = async (t) => {
+    if (await acoes.alternarSituacao(t, true)) toast('Conta marcada como paga.', 'ok', { rot: 'Desfazer', fn: () => acoes.alternarSituacao(t, false) });
   };
 
   const { doMes, c, gastosCat, totalCat, serie, regra: r } = dados;

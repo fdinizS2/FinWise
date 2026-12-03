@@ -1,13 +1,23 @@
 # FinWise — Frontend (React + Vite)
 
-Sistema web de gestão financeira pessoal com chatbot de WhatsApp simulado.
+Sistema web de gestão financeira pessoal. Os dados vêm da API Spring Boot (`../finwise-backend`).
 
 ## Como rodar
 ```bash
 npm install
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5173 (a API precisa estar rodando em http://localhost:8080)
 npm run build    # gera a pasta dist/
 ```
+
+Em desenvolvimento, o Vite repassa `/api` para `http://localhost:8080` (`vite.config.js`).
+Para publicar com a API em outro endereço, defina `VITE_API_URL` (ex.: `https://api.exemplo.com/api`) antes do `npm run build`.
+
+## Integração com a API
+- `src/api.js`: cliente Axios, token de login (`fw_token` no navegador) e conversão entre o JSON da API e o formato das telas.
+- `src/dados.js`: hook `useDados` carrega transações, categorias, simulações e relatórios e expõe `acoes` (salvar, excluir, marcar como paga...). As telas recebem `db` e `acoes`.
+- Token vencido ou inválido: o app volta para o login com o aviso "Sua sessão expirou".
+- O simulador calcula no back-end (`MotorSimulacao`); `src/investimentos.js` ficou só com os textos e a validação do formulário.
+- A tela **Assistente** continua sendo uma prévia: o bot roda no navegador (`bot.js`), a conversa fica no navegador e os lançamentos criados por ele são gravados na API.
 
 ## Design (v2)
 - **Tema:** claro, escuro ou automático; 4 cores de destaque (Azul FinWise, Verde, Violeta, Rosa) e 3 níveis de sombra. Tudo em *Perfil e aparência* ou no botão ao lado de "Novo lançamento". Fica salvo no navegador (`fw_aparencia`) e é aplicado antes do primeiro paint (`index.html`).
@@ -26,17 +36,8 @@ npm run build    # gera a pasta dist/
 | UC005 Consultar dashboards | `pages/Dashboard.jsx` (filtros, saldo atual/projetado, “Sem registros”) |
 | UC006 Simular investimento | `pages/Simulador.jsx` (pop-up de dados e de resultado) |
 | Chatbot WhatsApp (RN006, RN007, RI003, RI007) | `pages/WhatsApp.jsx` (tela "Assistente") + `bot.js` |
-| RNF02 / RI004 autenticação, RNF16 onboarding | `App.jsx` |
-| RN001–RN005, RN008, RI002 | `lib.js` (validar, consolidar, dados por usuário) |
+| RNF02 / RI004 autenticação, RNF16 onboarding | `App.jsx` + `api.js` (login com JWT) |
+| RN001–RN005, RN008, RI002 | API (`finwise-backend`); validação rápida em `dados.js` |
 
-## Próximo passo: backend Spring Boot
-Todo acesso a dados está em `src/lib.js` (hoje em `localStorage`). Mapa sugerido de endpoints:
-
-- `POST /api/auth/cadastro`, `POST /api/auth/login`
-- `GET/POST/PUT/DELETE /api/transacoes` (`tipo=ENTRADA|GASTO`) e `PATCH /api/transacoes/{id}/situacao`
-- `GET/POST /api/categorias`
-- `GET /api/consolidado?competencia=YYYY-MM`
-- `GET/POST /api/relatorios`
-- `GET /api/sugestoes?perfil=`
-- `POST /api/simulacoes` e `GET /api/simulacoes`
-- `POST /api/webhook/whatsapp` (substitui `bot.js`; grava em `interacao_whatsapp`)
+## API
+Os endpoints usados estão em `../finwise-backend/README.md`.

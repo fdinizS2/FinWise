@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   LayoutDashboard, TrendingDown, TrendingUp, FileText, Lightbulb, Calculator, MessageCircle, UserRound,
-  LogOut, Plus, Palette, MoreHorizontal, Eye, EyeOff, Check, ShieldCheck, Smartphone, PieChart, Sun, Moon, Monitor,
+  LogOut, Plus, Palette, MoreHorizontal, Eye, EyeOff, Check, ShieldCheck, Smartphone, PieChart, Sun, Moon, Monitor, RefreshCw,
 } from 'lucide-react';
-import { cadastrar, entrar, sair, usuarioDaSessao, atualizarUsuario, useDb, uid, aplicarTransacao, brl } from './lib';
+import { uid, brl } from './lib';
+import { api, token, mensagensDeErro } from './api';
+import { useDados } from './dados';
 import { useAparencia, TEMAS, CORES, SOMBRAS } from './aparencia';
 import { Modal, Erros, Avisos, Segmentos, useFora } from './ui';
 import TransacaoForm from './components/TransacaoForm';
@@ -38,12 +40,26 @@ function usePagina() {
 }
 
 export default function App() {
-  const [user, setUser] = useState(usuarioDaSessao);
+  const [user, setUser] = useState(null);
+  // Com token salvo, confere na API se o login ainda vale antes de mostrar a tela.
+  const [iniciando, setIniciando] = useState(() => !!token.get());
   const [aparencia, mudarAparencia] = useAparencia();
   const [avisos, setAvisos] = useState([]);
   const toast = useCallback((msg, tipo = 'ok', acao) => setAvisos((t) => [...t.slice(-2), { id: uid(), msg, tipo, acao }]), []);
   const remover = useCallback((id) => setAvisos((t) => t.filter((x) => x.id !== id)), []);
+
+  useEffect(() => {
+    if (!token.get()) return;
+    api.eu().then(setUser).catch(() => token.limpar()).finally(() => setIniciando(false));
+  }, []);
+  useEffect(() => {
+    const expirou = () => { setUser(null); toast('Sua sessão expirou. Entre novamente.', 'erro'); };
+    window.addEventListener('fw:sessao-expirada', expirou);
+    return () => window.removeEventListener('fw:sessao-expirada', expirou);
+  }, [toast]);
+
   const A = { aparencia, mudarAparencia };
+  if (iniciando) return <div className="carregando-app" role="status"><span className="marca">Fin<b>Wise</b></span><span>Carregando…</span></div>;
   return (
     <>
       {user ? <Shell key={user.id} user={user} setUser={setUser} toast={toast} {...A} /> : <Entrada onAuth={setUser} {...A} />}
@@ -117,8 +133,8 @@ function Entrada({ onAuth, ...aparencia }) {
     if (cad && f.salario !== '' && Number(f.salario) < 0) er.push('O salário não pode ser negativo.');
     if (er.length) return setErros(er);
     setBusy(true);
-    try { onAuth(cad ? await cadastrar(f) : await entrar(f.email, f.senha)); }
-    catch (x) { setErros([x.message]); setBusy(false); }
+    try { onAuth(cad ? await api.cadastrar(f) : await api.entrar(f.email, f.senha)); }
+    catch (x) { setErros(mensagensDeErro(x)); setBusy(false); }
   };
 
   return (
@@ -220,16 +236,20 @@ function Onboarding({ onFim }) {
 function Perfil({ user, setUser, toast, aparencia, mudarAparencia, onSair }) {
   const [f, setF] = useState({ nome: user.nome, telefone: user.telefone || '', salario: user.salario ?? '' });
   const [erros, setErros] = useState([]);
+  const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
-  const salvar = (e) => {
+  const salvar = async (e) => {
     e.preventDefault();
+    if (busy) return;
     const er = [];
     if (f.nome.trim().length < 2) er.push('Informe seu nome.');
     if (f.telefone && f.telefone.replace(/\D/g, '').length < 12) er.push('Informe o WhatsApp com código do país e DDD, ex.: 5511999999999.');
     if (f.salario !== '' && Number(f.salario) < 0) er.push('A renda mensal não pode ser negativa.');
     if (er.length) return setErros(er);
-    try { setUser(atualizarUsuario(user.id, f)); setErros([]); toast('Perfil atualizado.'); }
-    catch (x) { setErros([x.message]); }
+    setBusy(true);
+    try { setUser(await api.atualizarPerfil(f)); setErros([]); toast('Perfil atualizado.'); }
+    catch (x) { setErros(mensagensDeErro(x)); }
+    finally { setBusy(false); }
   };
   return (
     <>
@@ -245,7 +265,7 @@ function Perfil({ user, setUser, toast, aparencia, mudarAparencia, onSair }) {
               <label>Renda mensal <span className="dica">Usada quando o mês não tem receitas</span><input type="number" min="0" step="0.01" inputMode="decimal" value={f.salario} onChange={(e) => set('salario', e.target.value)} /></label>
             </div>
             <Erros lista={erros} />
-            <div className="acoes"><button className="btn">Salvar alterações</button></div>
+            <div className="acoes"><button className="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar alterações'}</button></div>
           </div>
         </form>
         <div className="coluna">
@@ -309,24 +329,23 @@ function FolhaMais({ pag, ir, onFechar, onSair }) {
 }
 
 function Shell({ user, setUser, toast, aparencia, mudarAparencia }) {
-  const [db, update] = useDb(user.id);
+  const { db, acoes, carregando, erro } = useDados(user, setUser, toast);
   const [pag, ir] = usePagina();
   const [novo, setNovo] = useState(null); // 'GASTO' | 'ENTRADA'
   const [mais, setMais] = useState(false);
   const [rolou, setRolou] = useState(false);
   useEffect(() => { const fn = () => setRolou(window.scrollY > 4); fn(); window.addEventListener('scroll', fn, { passive: true }); return () => window.removeEventListener('scroll', fn); }, []);
 
-  const sairDaConta = () => { sair(); setUser(null); window.location.hash = ''; };
-  const salvarNovo = (fechar) => (f, nova) => {
-    const r = aplicarTransacao(db, f, nova);
-    if (r.erros.length) return r.erros;
-    update((d) => aplicarTransacao(d, f, nova).db);
+  const sairDaConta = () => { api.sair(); setUser(null); window.location.hash = ''; };
+  const salvarNovo = (fechar) => async (f, nova) => {
+    const erros = await acoes.salvarTransacao(f, nova);
+    if (erros.length) return erros;
     toast(f.tipo === 'GASTO' ? 'Gasto registrado.' : 'Receita registrada.');
     fechar();
     return [];
   };
 
-  const P = { db, update, user, toast, ir, novo: setNovo };
+  const P = { db, acoes, user, toast, ir, novo: setNovo };
   const atual = PAGINAS.find((p) => p.id === pag);
   const grupos = [['dia', null], ['plan', 'Planejamento'], ['conta', 'Conta']];
 
@@ -366,6 +385,15 @@ function Shell({ user, setUser, toast, aparencia, mudarAparencia }) {
         </header>
 
         <main className="conteudo" id="conteudo">
+          {carregando && pag !== 'perfil' && <div className="carregando" role="status"><span className="giro" aria-hidden="true" />Carregando seus dados…</div>}
+          {!carregando && erro && pag !== 'perfil' && (
+            <div className="painel falha-carga" role="alert">
+              <h2>Não foi possível carregar seus dados</h2>
+              <p>{erro}</p>
+              <button type="button" className="btn" onClick={acoes.recarregar}><RefreshCw size={16} />Tentar de novo</button>
+            </div>
+          )}
+          {!carregando && !erro && <>
           {pag === 'painel' && <Dashboard {...P} />}
           {pag === 'gastos' && <Transacoes key="g" tipo="GASTO" {...P} />}
           {pag === 'receitas' && <Transacoes key="r" tipo="ENTRADA" {...P} />}
@@ -373,6 +401,7 @@ function Shell({ user, setUser, toast, aparencia, mudarAparencia }) {
           {pag === 'sugestoes' && <Sugestoes {...P} />}
           {pag === 'simulador' && <Simulador {...P} />}
           {pag === 'assistente' && <Assistente {...P} />}
+          </>}
           {pag === 'perfil' && <Perfil user={user} setUser={setUser} toast={toast} aparencia={aparencia} mudarAparencia={mudarAparencia} onSair={sairDaConta} />}
         </main>
       </div>
@@ -392,7 +421,7 @@ function Shell({ user, setUser, toast, aparencia, mudarAparencia }) {
           {(fechar) => <TransacaoForm tipo={novo} trocarTipo categorias={db.categorias} onSalvar={salvarNovo(fechar)} onCancelar={fechar} />}
         </Modal>
       )}
-      {!db.onboarded && <Onboarding onFim={(perfil) => update((d) => ({ ...d, onboarded: true, perfil }))} />}
+      {!carregando && !erro && !user.onboarded && <Onboarding onFim={(perfil) => acoes.preferencias({ onboarded: true, perfilInvestidor: perfil })} />}
     </div>
   );
 }

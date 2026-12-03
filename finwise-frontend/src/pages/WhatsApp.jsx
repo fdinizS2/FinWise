@@ -1,11 +1,10 @@
 import { useState, useRef, useLayoutEffect } from 'react';
 import { Send, RotateCw, MessageCircle, Info, Trash2 } from 'lucide-react';
-import { processar } from '../bot';
 import { uid } from '../lib';
 
-// Prévia do chatbot do WhatsApp rodando no navegador.
-// No sistema final as mensagens chegam ao backend por webhook e aparecem aqui e no painel.
-export default function Assistente({ db, update, user, toast, ir }) {
+// Prévia do chatbot do WhatsApp rodando no navegador (bot.js). Os lançamentos que ele cria são gravados na API;
+// a conversa fica só neste navegador. O bot de verdade é o finwise-bot, que vai usar os endpoints /api/bot.
+export default function Assistente({ db, acoes, user, toast, ir }) {
   const [numero, setNumero] = useState(user.telefone || '');
   const [txt, setTxt] = useState('');
   const lista = useRef(null);      // a caixa que rola
@@ -23,13 +22,13 @@ export default function Assistente({ db, update, user, toast, ir }) {
     if (!texto.trim()) return;
     // RI003: o mesmo wamid reenviado pelo WhatsApp não gera nova transação
     if (chat.some((m) => m.de === 'user' && m.wamid === wamid)) return toast('Mensagem repetida ignorada: nenhuma transação duplicada.', 'erro');
-    update((d) => processar({ ...d, chat: d.chat || [] }, { numero, texto: texto.trim(), wamid }, user));
     setTxt('');
+    acoes.processarAssistente({ numero, texto: texto.trim(), wamid });
   };
   const limpar = () => {
-    const antes = chat;
-    update((d) => ({ ...d, chat: [], estado: null }));
-    toast('Conversa apagada. Os registros continuam salvos.', 'ok', { rot: 'Desfazer', fn: () => update((d) => ({ ...d, chat: antes })) });
+    const antes = { chat, estado: db.estado };
+    acoes.atualizarConversa(() => ({ chat: [], estado: null }));
+    toast('Conversa apagada. Os registros continuam salvos.', 'ok', { rot: 'Desfazer', fn: () => acoes.atualizarConversa(() => antes) });
   };
 
   return (

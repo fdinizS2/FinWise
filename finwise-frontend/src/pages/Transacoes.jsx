@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Plus, Pencil, Trash2, Search, TrendingDown, TrendingUp } from 'lucide-react';
 import { Modal, Vazio, Situacao, maiuscula } from '../ui';
 import TransacaoForm from '../components/TransacaoForm';
-import { hoje, brl, dataBR, mesLabel, mesesComDados, aplicarTransacao } from '../lib';
+import { hoje, brl, dataBR, mesLabel, mesesComDados } from '../lib';
 
 const ROT = {
   GASTO: {
@@ -17,7 +17,7 @@ const ROT = {
   },
 };
 
-export default function Transacoes({ tipo, db, update, toast }) {
+export default function Transacoes({ tipo, db, acoes, toast }) {
   const R = ROT[tipo];
   const [modal, setModal] = useState(null); // {} = novo, transação = edição
   const [mes, setMes] = useState('');
@@ -38,20 +38,18 @@ export default function Transacoes({ tipo, db, update, toast }) {
   const total = lista.reduce((s, t) => s + t.valor, 0);
   const pendente = lista.filter((t) => !t[campo]).reduce((s, t) => s + t.valor, 0);
 
-  const salvar = (fechar) => (f, nova) => {
-    const r = aplicarTransacao(db, { ...f, tipo }, nova);
-    if (r.erros.length) return r.erros;
-    update((d) => aplicarTransacao(d, { ...f, tipo }, nova).db);
+  const salvar = (fechar) => async (f, nova) => {
+    const erros = await acoes.salvarTransacao({ ...f, tipo }, nova);
+    if (erros.length) return erros;
     toast(f.id ? 'Alterações salvas.' : R.salvo);
     fechar();
     return [];
   };
   // Excluir não pede confirmação: o aviso oferece "Desfazer", que é mais rápido e igualmente seguro.
-  const excluir = (t) => {
-    update((d) => ({ ...d, transacoes: d.transacoes.filter((x) => x.id !== t.id) }));
-    toast(R.excluido, 'ok', { rot: 'Desfazer', fn: () => update((d) => (d.transacoes.some((x) => x.id === t.id) ? d : { ...d, transacoes: [...d.transacoes, t] })) });
+  const excluir = async (t) => {
+    if (await acoes.excluirTransacao(t)) toast(R.excluido, 'ok', { rot: 'Desfazer', fn: () => acoes.restaurarTransacao(t) });
   };
-  const alternar = (t) => update((d) => ({ ...d, transacoes: d.transacoes.map((x) => (x.id === t.id ? { ...x, [campo]: !x[campo] } : x)) }));
+  const alternar = (t) => acoes.alternarSituacao(t);
   const limpar = () => { setMes(''); setCat(''); setQ(''); };
 
   return (

@@ -1,0 +1,40 @@
+# FinWise: PostgreSQL + API.
+# Uso: copie .env.example para .env, troque as senhas e rode "docker compose up -d --build".
+# O front-end continua rodando com "npm run dev" na pasta finwise-frontend.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finwise
+      POSTGRES_USER: ${DB_USER:-finwise}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no arquivo .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - finwise-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d finwise"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./finwise-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/finwise
+      DB_USER: ${DB_USER:-finwise}
+      DB_PASSWORD: ${DB_PASSWORD}
+      FINWISE_JWT_SECRET: ${FINWISE_JWT_SECRET:?Defina FINWISE_JWT_SECRET no arquivo .env}
+      FINWISE_CORS_ORIGENS: ${FINWISE_CORS_ORIGENS:-http://localhost:5173}
+      FINWISE_BOT_API_KEY: ${FINWISE_BOT_API_KEY:-}
+    ports:
+      - "8080:8080"
+
+volumes:
+  finwise-db:

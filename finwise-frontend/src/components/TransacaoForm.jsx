@@ -16,12 +16,12 @@ export default function TransacaoForm({ tipo: tipoInicial = 'GASTO', inicial, tr
   const gasto = f.tipo === 'GASTO';
   const cats = categorias.filter((c) => c.tipo === f.tipo);
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault();
     if (busy) return;
-    const er = onSalvar(f, nova);
-    if (er?.length) setErros(er);
-    else setBusy(true); // evita duplo envio enquanto o modal fecha
+    setBusy(true); // evita duplo envio enquanto a API responde e o modal fecha
+    const er = await onSalvar(f, nova);
+    if (er?.length) { setErros(er); setBusy(false); }
   };
 
   return (
@@ -71,7 +71,7 @@ export default function TransacaoForm({ tipo: tipoInicial = 'GASTO', inicial, tr
       <Erros lista={erros} />
       <div className="acoes">
         <button type="button" className="btn sec" onClick={onCancelar}>Cancelar</button>
-        <button className="btn" disabled={busy}>{inicial ? 'Salvar alterações' : gasto ? 'Registrar gasto' : 'Registrar receita'}</button>
+        <button className="btn" disabled={busy}>{busy ? 'Salvando…' : inicial ? 'Salvar alterações' : gasto ? 'Registrar gasto' : 'Registrar receita'}</button>
       </div>
     </form>
   );
