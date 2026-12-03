@@ -16,8 +16,8 @@
 	<description>API do FinWise: gestão financeira pessoal com a regra 50-30-20</description>
 
 	<properties>
-		<!-- Java 25 (LTS). Compila com o JDK 25 ou com qualquer JDK mais novo (ex.: 27). -->
-		<java.version>25</java.version>
+		<!-- Java 21 (LTS). Compila com o JDK 21 ou qualquer JDK mais novo (21, 25, 27...). -->
+		<java.version>21</java.version>
 	</properties>
 
 	<dependencies>
