@@ -30,19 +30,26 @@ async def baixar(url: str, mime: str) -> tuple[bytes, str]:
     return r.content, (r.headers.get("content-type") or mime).split(";")[0]
 
 
-async def enviar(para: str, de: str, textos: list[str]) -> None:
+async def enviar(para: str, de: str, textos: list[str]) -> bool:
+    """Envia pela API REST do Twilio e registra no log o SID/status ou o código de erro real."""
     import httpx
 
     if not (settings.twilio_account_sid and settings.twilio_auth_token):
         log.error("TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN ausentes; resposta não enviada")
-        return
+        return False
     url = f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Messages.json"
+    ok = True
     async with httpx.AsyncClient(timeout=20) as client:
         for texto in textos:
             r = await client.post(url, data={"To": para, "From": de, "Body": texto},
                                   auth=(settings.twilio_account_sid, settings.twilio_auth_token))
             if r.status_code >= 400:
-                log.error("Falha ao enviar pelo Twilio: %s %s", r.status_code, r.text[:300])
+                ok = False
+                log.error("Falha ao enviar pelo Twilio: %s %s", r.status_code, r.text[:500])
+            else:
+                d = r.json()
+                log.info("Twilio: enviada %s status=%s para=%s", (d.get("sid") or "")[-6:], d.get("status"), para)
+    return ok
 
 
 async def _extrair_e_concluir(conn, ctx: dict, kind: str, url: str, mime: str) -> list[str]:

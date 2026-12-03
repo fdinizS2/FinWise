@@ -125,8 +125,14 @@ async def twilio_webhook(request: Request, tarefas: BackgroundTasks):
     except Exception:
         log.exception("Erro ao tratar mensagem %s", sid)
         respostas = ["Tive um problema para processar sua mensagem. Tente de novo em instantes."]
-    log.info("Twilio: texto %s -> %d resposta(s); início=%r", sid[-6:], len(respostas),
-             respostas[0][:30] if respostas else None)
+    log.info("Twilio: texto %s de=%s para=%s -> %d resposta(s); início=%r", sid[-6:], params.get("From"),
+             params.get("To"), len(respostas), respostas[0][:30] if respostas else None)
+
+    # Com SID + token, responde pela API REST: o erro real do Twilio (ex.: 63038, 63016, 21608) aparece nos logs.
+    if respostas and settings.twilio_account_sid and settings.twilio_auth_token and params.get("From") and params.get("To"):
+        if await midia.enviar(params["From"], params["To"], respostas):
+            return Response(content=twilio.twiml([]), media_type="text/xml")
+        log.warning("Envio pela API falhou; devolvendo a resposta em TwiML como alternativa")
     return Response(content=twilio.twiml(respostas), media_type="text/xml")
 
 
