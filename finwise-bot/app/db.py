@@ -42,6 +42,13 @@ CREATE TABLE IF NOT EXISTS transacoes (
   recebido INTEGER NOT NULL DEFAULT 0,
   criado_em TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS extracoes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  interacao_id INTEGER NOT NULL REFERENCES interacao_whatsapp(id),
+  tipo_midia TEXT NOT NULL,            -- audio | foto
+  json TEXT NOT NULL,                  -- JSON devolvido pela IA (a mídia em si NÃO é guardada)
+  criado_em TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS conversa_estado (
   usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id),
   estado TEXT NOT NULL
@@ -118,3 +125,10 @@ def semear_usuarios(conn, texto: str) -> int:
         criar_usuario(conn, nome, tel)
         criados += 1
     return criados
+
+
+def salvar_extracao(conn, interacao_id: int, tipo_midia: str, dados) -> None:
+    conn.execute(
+        "INSERT INTO extracoes (interacao_id, tipo_midia, json, criado_em) VALUES (?,?,?,?)",
+        (interacao_id, tipo_midia, json.dumps(dados, ensure_ascii=False), agora().isoformat()),
+    )

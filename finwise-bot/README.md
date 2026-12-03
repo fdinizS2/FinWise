@@ -46,11 +46,37 @@ Observações:
 - O sandbox é só para testes: cada celular precisa dar `join` e a adesão expira de tempos em tempos (basta repetir o `join`).
   Para produção, será preciso um remetente WhatsApp aprovado (no Twilio ou direto na Meta).
 
-## 3. (Alternativa) Meta Cloud API
+## 3. Áudio e foto de nota fiscal
+O usuário pode mandar um **áudio** ("gastei 45 reais em compras") ou a **foto de uma nota fiscal**. Fluxo:
+
+```
+WhatsApp -> Twilio -> POST /twilio/webhook (200 imediato)
+         -> segundo plano: baixa a mídia -> Gemini devolve JSON -> valida (app/bot.py: validar_extracao)
+         -> grava o JSON em `extracoes` e pede confirmação ("Confirma? 1 Sim / 2 Não")
+         -> ao confirmar, grava em `transacoes` (origem whatsapp_audio / whatsapp_foto)
+```
+JSON esperado da IA (a nota usa `tipo: GASTO`, `valor` = total pago, `descricao` = estabelecimento):
+```json
+{"valido": true, "transcricao": "gastei 45 reais em compras", "tipo": "GASTO",
+ "valor": 45.0, "descricao": "compras", "categoria": "Alimentação", "data": null}
+```
+Configuração:
+1. Crie uma chave em https://aistudio.google.com/apikey e coloque em `GEMINI_API_KEY`.
+2. Coloque `TWILIO_ACCOUNT_SID` (Console do Twilio, Account Info) e `TWILIO_AUTH_TOKEN`. Com isso a assinatura do webhook passa a ser
+   validada, então `TWILIO_WEBHOOK_URL` precisa ser exatamente a URL configurada no Twilio.
+3. `GEMINI_MODEL` vem como `gemini-3.5-flash`. Se der 404, use o nome atual do modelo no AI Studio.
+
+Observações:
+- A resposta chega como **nova mensagem** (cada uma conta no limite do sandbox).
+- A mídia **não é guardada**: só o JSON extraído. O prompt pede para a IA ignorar CPF, CNPJ e endereço.
+- O JSON da IA é validado (tipo, valor positivo, categoria existente, data plausível) e **sempre confirmado pelo usuário** antes de lançar.
+- Áudios do WhatsApp são OGG/Opus. Se o Gemini recusar o formato, a alternativa é transcrever com o Whisper (OpenAI).
+
+## 4. (Alternativa) Meta Cloud API
 Rota `GET/POST /webhook` com verificação por `WHATSAPP_VERIFY_TOKEN` e assinatura `X-Hub-Signature-256` (`META_APP_SECRET`).
 Respostas saem por `app/whatsapp.py` (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`).
 
-## 4. Deploy na nuvem (Render, plano gratuito)
+## 5. Deploy na nuvem (Render, plano gratuito)
 1. Suba a pasta para um repositório no GitHub (o `.env` e o `.db` já estão no `.gitignore`).
 2. No Render: **New + > Blueprint**, escolha o repositório (ele lê o `render.yaml`).
    Ou **New + > Web Service** com build `pip install -r requirements.txt` e start

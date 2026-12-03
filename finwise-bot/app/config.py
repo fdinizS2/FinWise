@@ -15,6 +15,10 @@ class Settings:
     access_token: str = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
     phone_number_id: str = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
     app_secret: str = os.getenv("META_APP_SECRET", "")
+    twilio_account_sid: str = os.getenv("TWILIO_ACCOUNT_SID", "")
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+    max_media_bytes: int = int(os.getenv("MAX_MEDIA_MB", "10")) * 1024 * 1024
     twilio_auth_token: str = os.getenv("TWILIO_AUTH_TOKEN", "")
     # URL pública EXATA configurada no Twilio (ex.: https://abc.ngrok-free.app/twilio/webhook)
     twilio_webhook_url: str = os.getenv("TWILIO_WEBHOOK_URL", "")
