@@ -24,10 +24,6 @@ public class Usuario {
     @Column(name = "senha_hash", nullable = false)
     private String senhaHash;
 
-    /** Só dígitos, com código do país e DDD (ex.: 5511999999999). Usado pelo bot do WhatsApp. */
-    @Column(unique = true, length = 20)
-    private String telefone;
-
     /** Renda mensal informada no perfil (usada quando o mês não tem receitas). */
     @Column(precision = 12, scale = 2)
     private BigDecimal salario;
@@ -56,8 +52,6 @@ public class Usuario {
     public void setEmail(String email) { this.email = email; }
     public String getSenhaHash() { return senhaHash; }
     public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
-    public String getTelefone() { return telefone; }
-    public void setTelefone(String telefone) { this.telefone = telefone; }
     public BigDecimal getSalario() { return salario; }
     public void setSalario(BigDecimal salario) { this.salario = salario; }
     public String getPerfilInvestidor() { return perfilInvestidor; }

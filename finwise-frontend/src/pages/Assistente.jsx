@@ -1,11 +1,9 @@
 import { useState, useRef, useLayoutEffect } from 'react';
-import { Send, RotateCw, MessageCircle, Info, Trash2 } from 'lucide-react';
-import { uid } from '../lib';
+import { Send, MessageCircle, Trash2 } from 'lucide-react';
 
-// Prévia do chatbot do WhatsApp rodando no navegador (bot.js). Os lançamentos que ele cria são gravados na API;
-// a conversa fica só neste navegador. O bot de verdade é o finwise-bot, que vai usar os endpoints /api/bot.
-export default function Assistente({ db, acoes, user, toast, ir }) {
-  const [numero, setNumero] = useState(user.telefone || '');
+// Assistente do FinWise dentro do site. Entende mensagens como "gastei 45 no mercado" (bot.js);
+// os lançamentos que ele cria são gravados na API e a conversa fica só neste navegador.
+export default function Assistente({ db, acoes, toast }) {
   const [txt, setTxt] = useState('');
   const lista = useRef(null);      // a caixa que rola
   const primeira = useRef(true);   // ao abrir a página, vai direto ao fim sem animação
@@ -18,12 +16,10 @@ export default function Assistente({ db, acoes, user, toast, ir }) {
     primeira.current = false;
   }, [chat.length]);
 
-  const enviar = (texto, wamid = uid()) => {
+  const enviar = (texto) => {
     if (!texto.trim()) return;
-    // RI003: o mesmo wamid reenviado pelo WhatsApp não gera nova transação
-    if (chat.some((m) => m.de === 'user' && m.wamid === wamid)) return toast('Mensagem repetida ignorada: nenhuma transação duplicada.', 'erro');
     setTxt('');
-    acoes.processarAssistente({ numero, texto: texto.trim(), wamid });
+    acoes.processarAssistente({ texto: texto.trim() });
   };
   const limpar = () => {
     const antes = { chat, estado: db.estado };
@@ -34,16 +30,12 @@ export default function Assistente({ db, acoes, user, toast, ir }) {
   return (
     <>
       <header className="cabecalho">
-        <div><h1>Assistente</h1><p>Prévia do chatbot do WhatsApp. Registre gastos e consulte o saldo escrevendo como numa conversa.</p></div>
+        <div><h1>Assistente</h1><p>Registre gastos e receitas e consulte o saldo escrevendo como numa conversa.</p></div>
       </header>
-      {!user.telefone && (
-        <div className="caixa-aviso"><Info size={17} /><span>Seu perfil ainda não tem WhatsApp. <button type="button" className="link" onClick={() => ir('perfil')}>Cadastre o número</button> para o assistente reconhecer você e registrar os lançamentos.</span></div>
-      )}
       <section className="painel chat">
         <div className="chat-topo">
           <span className="avatar"><MessageCircle size={17} /></span>
           <div><b>FinWise</b><small>Responde na hora</small></div>
-          <label className="esconder-cel">Seu número<input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="5511999999999" inputMode="tel" /></label>
           {chat.length > 0 && <button type="button" className="icone" onClick={limpar} aria-label="Apagar conversa"><Trash2 size={16} /></button>}
         </div>
         <div className="chat-msgs" ref={lista} role="log" aria-live="polite">
@@ -53,7 +45,6 @@ export default function Assistente({ db, acoes, user, toast, ir }) {
               {m.texto}
               <small>
                 {new Date(m.agora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                {m.de === 'user' && <button type="button" className="reenv" onClick={() => enviar(m.texto, m.wamid)} title="Simular reenvio da mesma mensagem pelo webhook" aria-label="Reenviar mesma mensagem"><RotateCw size={11} /></button>}
               </small>
             </div>
           ))}

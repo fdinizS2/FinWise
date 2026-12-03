@@ -42,18 +42,18 @@ class ApiIntegracaoTest {
 
     /* ----------------------------- auxiliares ----------------------------- */
 
-    private record Conta(String token, String email, String telefone) {}
+    private record Conta(String token, String email) {}
 
-    private Conta cadastrar(String telefone) throws Exception {
+    private Conta cadastrar() throws Exception {
         String email = "teste-" + UUID.randomUUID() + "@finwise.dev";
         String corpo = """
-                {"nome":"Pessoa Teste","email":"%s","senha":"segredo123","telefone":"%s","salario":4000}
-                """.formatted(email, telefone == null ? "" : telefone);
+                {"nome":"Pessoa Teste","email":"%s","senha":"segredo123","salario":4000}
+                """.formatted(email);
         MvcResult r = mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.usuario.email").value(email))
                 .andReturn();
-        return new Conta(JsonPath.read(r.getResponse().getContentAsString(), "$.token"), email, telefone);
+        return new Conta(JsonPath.read(r.getResponse().getContentAsString(), "$.token"), email);
     }
 
     private String bearer(Conta c) {
@@ -89,7 +89,7 @@ class ApiIntegracaoTest {
 
     @Test
     void cadastroLoginEPerfil() throws Exception {
-        Conta c = cadastrar(null);
+        Conta c = cadastrar();
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + c.email().toUpperCase() + "\",\"senha\":\"segredo123\"}"))
                 .andExpect(status().isOk())
@@ -102,10 +102,10 @@ class ApiIntegracaoTest {
                 .andExpect(status().isConflict());
 
         mvc.perform(put("/api/me").header("Authorization", bearer(c)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"nome\":\"Nome Novo\",\"telefone\":\"+55 (11) 98888-0000\",\"salario\":5000}"))
+                        .content("{\"nome\":\"Nome Novo\",\"salario\":5000}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Nome Novo"))
-                .andExpect(jsonPath("$.telefone").value("5511988880000"));
+                .andExpect(jsonPath("$.telefone").doesNotExist());
         mvc.perform(patch("/api/me/preferencias").header("Authorization", bearer(c)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"perfilInvestidor\":\"agressivo\",\"onboarded\":true}"))
                 .andExpect(status().isOk())
@@ -115,7 +115,7 @@ class ApiIntegracaoTest {
 
     @Test
     void transacoesSaldoEPainel() throws Exception {
-        Conta c = cadastrar(null);
+        Conta c = cadastrar();
         long id = criarGasto(c, "150.50", false);
 
         // categoria nova criada junto com a receita
@@ -148,7 +148,7 @@ class ApiIntegracaoTest {
 
     @Test
     void validacoesDeTransacao() throws Exception {
-        Conta c = cadastrar(null);
+        Conta c = cadastrar();
         String hoje = LocalDate.now().toString();
         mvc.perform(post("/api/transacoes").header("Authorization", bearer(c)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tipo\":\"GASTO\",\"categoriaId\":" + categoria(c, "Moradia") + ",\"valor\":0,\"data\":\"" + hoje + "\"}"))
@@ -163,8 +163,8 @@ class ApiIntegracaoTest {
 
     @Test
     void umUsuarioNaoVeNemMexeNosDadosDoOutro() throws Exception {
-        Conta a = cadastrar(null);
-        Conta b = cadastrar(null);
+        Conta a = cadastrar();
+        Conta b = cadastrar();
         long idDeA = criarGasto(a, "99.90", false);
 
         mvc.perform(get("/api/transacoes").header("Authorization", bearer(b))).andExpect(jsonPath("$.length()").value(0));
@@ -177,7 +177,7 @@ class ApiIntegracaoTest {
 
     @Test
     void simulacaoAtualizaSemDuplicar() throws Exception {
-        Conta c = cadastrar(null);
+        Conta c = cadastrar();
         String corpo = "{\"tipo\":\"cdb\",\"aporteInicial\":15000,\"aporteMensal\":2000,\"prazo\":12,\"params\":{\"pctCdi\":100}}";
         String json = mvc.perform(post("/api/simulacoes").header("Authorization", bearer(c))
                         .contentType(MediaType.APPLICATION_JSON).content(corpo))
@@ -198,7 +198,7 @@ class ApiIntegracaoTest {
 
     @Test
     void relatorioDoPeriodo() throws Exception {
-        Conta c = cadastrar(null);
+        Conta c = cadastrar();
         criarGasto(c, "80", true);
         String mes = LocalDate.now().toString().substring(0, 7);
         mvc.perform(post("/api/relatorios").header("Authorization", bearer(c)).contentType(MediaType.APPLICATION_JSON)
@@ -212,38 +212,10 @@ class ApiIntegracaoTest {
     }
 
     @Test
-    void botRegistraUmaVezSoPorMensagem() throws Exception {
-        Conta c = cadastrar("5511977776666");
-        String corpo = """
-                {"telefone":"+55 11 97777-6666","mensagemId":"SM-%s","mensagem":"gastei 32 no almoço",
-                 "tipo":"GASTO","valor":32,"categoria":"alimentacao"}
-                """.formatted(UUID.randomUUID());
-
-        mvc.perform(post("/api/bot/lancamentos").contentType(MediaType.APPLICATION_JSON).content(corpo))
-                .andExpect(status().isUnauthorized()); // sem a chave do bot
-        mvc.perform(post("/api/bot/lancamentos").header("X-Api-Key", "chave-do-bot-de-teste")
-                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.duplicada").value(false))
-                .andExpect(jsonPath("$.transacao.origem").value("WHATSAPP"));
-        mvc.perform(post("/api/bot/lancamentos").header("X-Api-Key", "chave-do-bot-de-teste")
-                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.duplicada").value(true));
-
-        mvc.perform(get("/api/transacoes").header("Authorization", bearer(c))).andExpect(jsonPath("$.length()").value(1));
-        // o token de usuário não abre as rotas do bot
-        mvc.perform(get("/api/bot/resumo").param("telefone", c.telefone()).header("Authorization", bearer(c)))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void botRecusaNumeroDesconhecido() throws Exception {
-        MvcResult r = mvc.perform(post("/api/bot/lancamentos").header("X-Api-Key", "chave-do-bot-de-teste")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"telefone\":\"5599900000000\",\"mensagemId\":\"SM-" + UUID.randomUUID()
-                                + "\",\"mensagem\":\"gastei 10\",\"tipo\":\"GASTO\",\"valor\":10,\"categoria\":\"Lazer\"}"))
-                .andExpect(status().isNotFound()).andReturn();
-        assertThat(r.getResponse().getContentAsString()).contains("Número não identificado");
+    void rotasDoAntigoBotNaoExistemMais() throws Exception {
+        Conta c = cadastrar();
+        // o bot do WhatsApp foi removido: /api/bot/** não é rota pública nem de usuário
+        mvc.perform(get("/api/bot/resumo").header("Authorization", bearer(c))).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/bot/resumo")).andExpect(status().isUnauthorized());
     }
 }

@@ -30,15 +30,12 @@ public class UsuarioService {
     @Transactional
     public UsuarioDto.AuthResposta cadastrar(UsuarioDto.CadastroRequest req) {
         String email = Textos.email(req.email());
-        String telefone = Textos.telefone(req.telefone());
         if (usuarios.existsByEmail(email)) throw new ConflitoException("Este e-mail já está cadastrado.");
-        if (telefone != null && usuarios.existsByTelefone(telefone)) throw new ConflitoException("Este telefone já está cadastrado.");
 
         Usuario u = new Usuario();
         u.setNome(req.nome().trim());
         u.setEmail(email);
         u.setSenhaHash(senhas.encode(req.senha()));
-        u.setTelefone(telefone);
         u.setSalario(req.salario());
         u = usuarios.save(u);
         return autenticado(u);
@@ -61,12 +58,7 @@ public class UsuarioService {
     @Transactional
     public UsuarioDto.Resposta atualizarPerfil(Long usuarioId, UsuarioDto.PerfilRequest req) {
         Usuario u = exigir(usuarioId);
-        String telefone = Textos.telefone(req.telefone());
-        if (telefone != null && usuarios.existsByTelefoneAndIdNot(telefone, usuarioId)) {
-            throw new ConflitoException("Este telefone já está em outra conta.");
-        }
         u.setNome(req.nome().trim());
-        u.setTelefone(telefone);
         u.setSalario(req.salario());
         return UsuarioDto.Resposta.de(u);
     }

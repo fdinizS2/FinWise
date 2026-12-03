@@ -30,7 +30,6 @@ import java.util.List;
 /**
  * Regras de acesso da API (RNF02, RI004):
  *  - /api/auth/** (cadastro e login): público;
- *  - /api/bot/**: só com a chave do bot (X-Api-Key);
  *  - todo o resto de /api/**: só com token de login válido.
  *
  * A API não usa sessão nem cookies: cada requisição leva o token. Por isso o CSRF fica desligado.
@@ -63,8 +62,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, TokenService tokens,
-                                           @Value("${finwise.bot.api-key:}") String chaveBot) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, TokenService tokens) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(Customizer.withDefaults())
@@ -75,7 +73,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**", "/error").permitAll()
-                        .requestMatchers("/api/bot/**").hasRole("BOT")
                         .requestMatchers("/api/**").hasRole("USUARIO")
                         .anyRequest().denyAll())
                 .exceptionHandling(e -> e
@@ -91,7 +88,6 @@ public class SecurityConfig {
                             res.setCharacterEncoding(StandardCharsets.UTF_8.name());
                             res.getWriter().write("{\"status\":403,\"erro\":\"Acesso negado\",\"mensagem\":\"Você não tem acesso a este recurso.\",\"erros\":[\"Você não tem acesso a este recurso.\"]}");
                         }))
-                .addFilterBefore(new BotApiKeyFilter(chaveBot), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new JwtAuthFilter(tokens), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
@@ -102,7 +98,7 @@ public class SecurityConfig {
         CorsConfiguration cfg = new CorsConfiguration();
         cfg.setAllowedOrigins(Arrays.stream(origens.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
         cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        cfg.setAllowedHeaders(List.of("Authorization", "Content-Type", BotApiKeyFilter.CABECALHO));
+        cfg.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cfg.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
         fonte.registerCorsConfiguration("/api/**", cfg);

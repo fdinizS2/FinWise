@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   LayoutDashboard, TrendingDown, TrendingUp, FileText, Lightbulb, Calculator, MessageCircle, UserRound,
-  LogOut, Plus, Palette, MoreHorizontal, Eye, EyeOff, Check, ShieldCheck, Smartphone, PieChart, Sun, Moon, Monitor, RefreshCw,
+  LogOut, Plus, Palette, MoreHorizontal, Eye, EyeOff, Check, ShieldCheck, PieChart, Sun, Moon, Monitor, RefreshCw,
 } from 'lucide-react';
 import { uid, brl } from './lib';
 import { api, token, mensagensDeErro } from './api';
@@ -15,7 +15,7 @@ import Transacoes from './pages/Transacoes';
 import Relatorios from './pages/Relatorios';
 import Sugestoes, { PERFIS } from './pages/Sugestoes';
 import Simulador from './pages/Simulador';
-import Assistente from './pages/WhatsApp';
+import Assistente from './pages/Assistente';
 
 const PAGINAS = [
   { id: 'painel', rot: 'Painel', Icon: LayoutDashboard, grupo: 'dia' },
@@ -24,7 +24,7 @@ const PAGINAS = [
   { id: 'relatorios', rot: 'Relatórios', Icon: FileText, grupo: 'dia' },
   { id: 'sugestoes', rot: 'Sugestões', Icon: Lightbulb, grupo: 'plan' },
   { id: 'simulador', rot: 'Simular investimento', Icon: Calculator, grupo: 'plan' },
-  { id: 'assistente', rot: 'Assistente', Icon: MessageCircle, grupo: 'plan', selo: 'Prévia' },
+  { id: 'assistente', rot: 'Assistente', Icon: MessageCircle, grupo: 'plan' },
   { id: 'perfil', rot: 'Perfil e aparência', Icon: UserRound, grupo: 'conta' },
 ];
 const ICONE_TEMA = { claro: Sun, escuro: Moon, sistema: Monitor };
@@ -116,7 +116,7 @@ const EXEMPLO = { renda: 5000, custos: 2350, sobra: 2650, paraInvestir: 1590, pa
 
 function Entrada({ onAuth, ...aparencia }) {
   const [modo, setModo] = useState('login');
-  const [f, setF] = useState({ nome: '', email: '', senha: '', telefone: '', salario: '' });
+  const [f, setF] = useState({ nome: '', email: '', senha: '', salario: '' });
   const [verSenha, setVerSenha] = useState(false);
   const [erros, setErros] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -129,7 +129,6 @@ function Entrada({ onAuth, ...aparencia }) {
     if (cad && f.nome.trim().length < 2) er.push('Informe seu nome.');
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) er.push('Informe um e-mail válido.');
     if (f.senha.length < 6) er.push('A senha precisa ter pelo menos 6 caracteres.');
-    if (cad && f.telefone && f.telefone.replace(/\D/g, '').length < 12) er.push('Informe o WhatsApp com código do país e DDD, ex.: 5511999999999.');
     if (cad && f.salario !== '' && Number(f.salario) < 0) er.push('O salário não pode ser negativo.');
     if (er.length) return setErros(er);
     setBusy(true);
@@ -156,7 +155,7 @@ function Entrada({ onAuth, ...aparencia }) {
         </div>
         <div className="entrada-pe">
           <span><PieChart size={16} />Painel com saldo atual e projetado</span>
-          <span><Smartphone size={16} />Registro pelo WhatsApp em breve</span>
+          <span><MessageCircle size={16} />Assistente para registrar gastos conversando</span>
           <span><ShieldCheck size={16} />Seus dados só na sua conta</span>
         </div>
       </aside>
@@ -177,10 +176,7 @@ function Entrada({ onAuth, ...aparencia }) {
             </div>
           </label>
           {cad && (
-            <div className="duas">
-              <label>WhatsApp <span className="dica">Opcional</span><input value={f.telefone} onChange={(e) => set('telefone', e.target.value)} placeholder="5511999999999" inputMode="tel" autoComplete="tel" /></label>
-              <label>Renda mensal <span className="dica">Opcional</span><input type="number" min="0" step="0.01" inputMode="decimal" value={f.salario} onChange={(e) => set('salario', e.target.value)} /></label>
-            </div>
+            <label>Renda mensal <span className="dica">Opcional</span><input type="number" min="0" step="0.01" inputMode="decimal" value={f.salario} onChange={(e) => set('salario', e.target.value)} /></label>
           )}
           <Erros lista={erros} />
           <button className="btn cheio" disabled={busy}>{busy ? 'Aguarde…' : cad ? 'Criar conta' : 'Entrar'}</button>
@@ -234,7 +230,7 @@ function Onboarding({ onFim }) {
 /* Perfil e aparência                                                     */
 /* ====================================================================== */
 function Perfil({ user, setUser, toast, aparencia, mudarAparencia, onSair }) {
-  const [f, setF] = useState({ nome: user.nome, telefone: user.telefone || '', salario: user.salario ?? '' });
+  const [f, setF] = useState({ nome: user.nome, salario: user.salario ?? '' });
   const [erros, setErros] = useState([]);
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
@@ -243,7 +239,6 @@ function Perfil({ user, setUser, toast, aparencia, mudarAparencia, onSair }) {
     if (busy) return;
     const er = [];
     if (f.nome.trim().length < 2) er.push('Informe seu nome.');
-    if (f.telefone && f.telefone.replace(/\D/g, '').length < 12) er.push('Informe o WhatsApp com código do país e DDD, ex.: 5511999999999.');
     if (f.salario !== '' && Number(f.salario) < 0) er.push('A renda mensal não pode ser negativa.');
     if (er.length) return setErros(er);
     setBusy(true);
@@ -253,17 +248,14 @@ function Perfil({ user, setUser, toast, aparencia, mudarAparencia, onSair }) {
   };
   return (
     <>
-      <header className="cabecalho"><div><h1>Perfil e aparência</h1><p>Seus dados de contato e como o FinWise aparece neste dispositivo.</p></div></header>
+      <header className="cabecalho"><div><h1>Perfil e aparência</h1><p>Seus dados e como o FinWise aparece neste dispositivo.</p></div></header>
       <div className="perfil-grade">
         <form className="painel" onSubmit={salvar} noValidate>
           <div className="painel-cab"><h2>Seus dados</h2></div>
           <div className="painel-corpo form">
             <label>Nome<input value={f.nome} onChange={(e) => set('nome', e.target.value)} autoComplete="name" /></label>
             <label>E-mail<input value={user.email} disabled /></label>
-            <div className="duas">
-              <label>WhatsApp <span className="dica">Para o assistente reconhecer você</span><input value={f.telefone} onChange={(e) => set('telefone', e.target.value)} placeholder="5511999999999" inputMode="tel" /></label>
-              <label>Renda mensal <span className="dica">Usada quando o mês não tem receitas</span><input type="number" min="0" step="0.01" inputMode="decimal" value={f.salario} onChange={(e) => set('salario', e.target.value)} /></label>
-            </div>
+            <label>Renda mensal <span className="dica">Usada quando o mês não tem receitas</span><input type="number" min="0" step="0.01" inputMode="decimal" value={f.salario} onChange={(e) => set('salario', e.target.value)} /></label>
             <Erros lista={erros} />
             <div className="acoes"><button className="btn" disabled={busy}>{busy ? 'Salvando…' : 'Salvar alterações'}</button></div>
           </div>

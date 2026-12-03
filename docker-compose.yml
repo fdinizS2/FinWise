@@ -32,7 +32,6 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       FINWISE_JWT_SECRET: ${FINWISE_JWT_SECRET:?Defina FINWISE_JWT_SECRET no arquivo .env}
       FINWISE_CORS_ORIGENS: ${FINWISE_CORS_ORIGENS:-http://localhost:5173}
-      FINWISE_BOT_API_KEY: ${FINWISE_BOT_API_KEY:-}
     ports:
       - "8080:8080"
 

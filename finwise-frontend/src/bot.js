@@ -1,10 +1,10 @@
-// Chatbot do WhatsApp (simulado no navegador). O backend real receberá a mensagem por Webhook
-// e aplicará as mesmas regras: RN006, RN007, RI003 e RI007.
+// Assistente do FinWise: interpreta a mensagem no navegador e devolve a resposta e os lançamentos novos.
+// O usuário já está logado no site, então não há identificação por número de telefone.
+// Os lançamentos criados aqui são gravados na API por src/dados.js.
 import { uid, hoje, mesAtual, consolidar, brl, dataBR } from './lib';
 
 const MENU = 'Olá! Sou o assistente do FinWise.\nDigite 1 para Nova Despesa\nDigite 2 para Nova Receita\nDigite 3 para Consultar Saldo\nDigite 4 para Últimas movimentações\n\nOu escreva direto, ex.: "gastei 45,90 no mercado" ou "recebi 3000 de salário".';
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-const so = (s) => (s || '').replace(/\D/g, '');
 
 const KW = {
   alimentacao: ['mercado', 'restaurante', 'lanche', 'pizza', 'ifood', 'padaria', 'almoco', 'jantar', 'comida', 'supermercado'],
@@ -37,15 +37,11 @@ function achaCategoria(db, t, tipo) {
   return null;
 }
 
-export function processar(db, { numero, texto, wamid }, user) {
+export function processar(db, { texto }) {
   const agora = new Date().toISOString();
-  const msg = { id: uid(), de: 'user', texto, wamid, numero, agora, processada: true };
+  const msg = { id: uid(), de: 'user', texto, agora };
   const bot = (d, ...ts) => ({ ...d, chat: [...d.chat, ...ts.map((texto) => ({ id: uid(), de: 'bot', texto, agora }))] });
 
-  // RN006 / RI007: só registra se o número pertencer a um usuário cadastrado
-  if (!so(numero) || so(numero) !== so(user.telefone)) {
-    return bot({ ...db, chat: [...db.chat, { ...msg, processada: false }] }, 'Não consegui identificar seu cadastro por este número, então não registrei nada. Cadastre este telefone no FinWise e tente de novo.');
-  }
   const d = { ...db, chat: [...db.chat, msg] };
   const t = norm(texto);
   const est = d.estado;
@@ -63,7 +59,7 @@ export function processar(db, { numero, texto, wamid }, user) {
   }
 
   const registrar = (base, cat) => {
-    const tx = { id: uid(), tipo: base.tipo, categoriaId: cat.id, valor: base.valor, data: hoje(), descricao: base.descricao, origem: 'whatsapp', interacaoId: msg.id, criadoEm: agora,
+    const tx = { id: uid(), tipo: base.tipo, categoriaId: cat.id, valor: base.valor, data: hoje(), descricao: base.descricao, criadoEm: agora,
       ...(base.tipo === 'ENTRADA' ? { recebido: true } : { dataVencimento: hoje(), pago: true }) };
     const nd = { ...d, estado: null, transacoes: [...d.transacoes, tx] };
     const c = consolidar(nd.transacoes.filter((x) => x.data.slice(0, 7) === mesAtual()));

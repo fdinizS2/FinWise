@@ -20,5 +20,4 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
 
     boolean existsByCategoriaId(Long categoriaId);
 
-    Optional<Transacao> findFirstByInteracaoWhatsappId(Long interacaoWhatsappId);
 }

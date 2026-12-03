@@ -46,10 +46,6 @@ public class Transacao {
     /** Só despesas: já foi paga? */
     private Boolean pago;
 
-    /** Nulo quando cadastrada pelo site; preenchido quando veio do WhatsApp. */
-    @Column(name = "interacao_whatsapp_id")
-    private Long interacaoWhatsappId;
-
     @Column(name = "criado_em", nullable = false, updatable = false)
     private OffsetDateTime criadoEm;
 
@@ -82,7 +78,5 @@ public class Transacao {
     public void setDataVencimento(LocalDate dataVencimento) { this.dataVencimento = dataVencimento; }
     public Boolean getPago() { return pago; }
     public void setPago(Boolean pago) { this.pago = pago; }
-    public Long getInteracaoWhatsappId() { return interacaoWhatsappId; }
-    public void setInteracaoWhatsappId(Long interacaoWhatsappId) { this.interacaoWhatsappId = interacaoWhatsappId; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
 }

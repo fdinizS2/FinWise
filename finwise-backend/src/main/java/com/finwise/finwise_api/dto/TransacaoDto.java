@@ -33,11 +33,11 @@ public final class TransacaoDto {
 
     public record Resposta(Long id, TipoTransacao tipo, Long categoriaId, String categoria, BigDecimal valor,
                            LocalDate data, String descricao, Boolean recebido, LocalDate dataVencimento, Boolean pago,
-                           String origem, OffsetDateTime criadoEm) {
+                           OffsetDateTime criadoEm) {
         public static Resposta de(Transacao t) {
             return new Resposta(t.getId(), t.getTipo(), t.getCategoria().getId(), t.getCategoria().getDescricao(),
                     t.getValor(), t.getData(), t.getDescricao(), t.getRecebido(), t.getDataVencimento(), t.getPago(),
-                    t.getInteracaoWhatsappId() != null ? "WHATSAPP" : "WEB", t.getCriadoEm());
+                    t.getCriadoEm());
         }
     }
 }

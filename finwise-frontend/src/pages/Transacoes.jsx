@@ -106,7 +106,7 @@ export default function Transacoes({ tipo, db, acoes, toast }) {
                           <tr key={t.id}>
                             <td data-col="data" className="num nowrap">{dataBR(t.data)}</td>
                             <td data-col="desc" className="desc-col">
-                              <span>{t.descricao || nomeCat(t.categoriaId)}{t.origem === 'whatsapp' && <> <span className="selo whats">WhatsApp</span></>}</span>
+                              <span>{t.descricao || nomeCat(t.categoriaId)}</span>
                             </td>
                             <td data-col="cat">{nomeCat(t.categoriaId)}<span className="so-cel">, {dataBR(t.data).slice(0, 5)}</span></td>
                             {gasto && <td data-col="venc" className="num nowrap">{dataBR(t.dataVencimento)}</td>}

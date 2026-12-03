@@ -52,14 +52,14 @@ const id = (v) => (v == null ? '' : String(v));
 
 export const deApi = {
   usuario: (u) => ({
-    id: id(u.id), nome: u.nome, email: u.email, telefone: u.telefone || '', salario: n(u.salario),
+    id: id(u.id), nome: u.nome, email: u.email, salario: n(u.salario),
     perfil: u.perfilInvestidor || 'moderado', onboarded: !!u.onboarded, criadoEm: u.criadoEm,
   }),
   categoria: (c) => ({ id: id(c.id), descricao: c.descricao, tipo: c.tipo, padrao: !!c.padrao }),
   transacao: (t) => ({
     id: id(t.id), tipo: t.tipo, categoriaId: id(t.categoriaId), valor: n(t.valor), data: t.data,
     descricao: t.descricao || '', recebido: t.recebido, dataVencimento: t.dataVencimento, pago: t.pago,
-    origem: t.origem === 'WHATSAPP' ? 'whatsapp' : 'web', criadoEm: t.criadoEm || '',
+    criadoEm: t.criadoEm || '',
   }),
   simulacao: (s) => ({
     id: id(s.id), tipo: s.tipo, aporteInicial: n(s.aporteInicial), aporteMensal: n(s.aporteMensal), prazo: s.prazo,
@@ -111,7 +111,7 @@ export const api = {
   async cadastrar(f) {
     const r = await dados(http.post('/auth/cadastro', {
       nome: f.nome.trim(), email: f.email.trim(), senha: f.senha,
-      telefone: (f.telefone || '').trim() || null, salario: numeroOuNulo(f.salario),
+      salario: numeroOuNulo(f.salario),
     }));
     token.set(r.token);
     return deApi.usuario(r.usuario);
@@ -124,7 +124,7 @@ export const api = {
   sair: () => token.limpar(),
   eu: () => dados(http.get('/me')).then(deApi.usuario),
   atualizarPerfil: (f) => dados(http.put('/me', {
-    nome: f.nome.trim(), telefone: (f.telefone || '').trim() || null, salario: numeroOuNulo(f.salario),
+    nome: f.nome.trim(), salario: numeroOuNulo(f.salario),
   })).then(deApi.usuario),
   preferencias: (p) => dados(http.patch('/me/preferencias', p)).then(deApi.usuario),
 

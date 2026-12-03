@@ -5,7 +5,7 @@ import { api, mensagensDeErro, transacaoParaApi } from './api';
 import { processar } from './bot';
 import { uid } from './lib';
 
-/* A conversa da prévia do assistente continua só no navegador: o bot de verdade é o finwise-bot. */
+/* A conversa do assistente fica só neste navegador; os lançamentos que ele cria vão para a API. */
 const chaveConversa = (userId) => 'fw_chat_' + userId;
 function lerConversa(userId) {
   try { const c = JSON.parse(localStorage.getItem(chaveConversa(userId)) || 'null'); return { chat: Array.isArray(c?.chat) ? c.chat : [], estado: c?.estado ?? null }; }
@@ -159,17 +159,17 @@ export function useDados(user, setUser, toast) {
       try { setUser(await api.preferencias(p)); return true; } catch (x) { return falhou(x); }
     },
 
-    /** Conversa da prévia do assistente (fica no navegador). fn recebe { chat, estado } e devolve o novo. */
+    /** Conversa do assistente (fica no navegador). fn recebe { chat, estado } e devolve o novo. */
     atualizarConversa(fn) {
       setConversa((c) => fn(c));
     },
 
     /**
-     * Prévia do assistente: o bot roda no navegador (bot.js) e os lançamentos que ele criar são gravados na API.
+     * Assistente: interpreta a mensagem no navegador (bot.js) e grava na API os lançamentos que ele criar.
      */
     async processarAssistente(msg) {
       const antes = dbRef.current;
-      const depois = processar(antes, msg, user);
+      const depois = processar(antes, msg);
       setConversa({ chat: depois.chat, estado: depois.estado });
       const ids = new Set(antes.transacoes.map((t) => t.id));
       for (const t of depois.transacoes.filter((x) => !ids.has(x.id))) {

@@ -103,7 +103,7 @@ public class ConsolidadoService {
                 despesas, seis, RegraOrcamento.calcular(t.entradas(), t.gastos(), usuario.getSalario()));
     }
 
-    /** Totais do mês atual (usado pelo bot do WhatsApp). */
+    /** Totais do mês atual. */
     @Transactional(readOnly = true)
     public DashboardDto.Totais totaisDoMes(Long usuarioId, YearMonth mes) {
         return totais(mes, Totais.de(transacoes.findByUsuarioIdAndDataBetween(usuarioId, mes.atDay(1), mes.atEndOfMonth())));
