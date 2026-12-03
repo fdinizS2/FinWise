@@ -492,6 +492,60 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.5; }
 .trilho i { display: block; height: 100%; border-radius: var(--r-pilula); background: var(--despesa); transition: width 0.7s var(--ease-saida); }
 .trilho.acc i { background: var(--acc); }
 
+/* ---------- insights do dashboard ---------- */
+.insights { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
+.insights li { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.7rem 0.85rem; border-radius: var(--r-controle); font-size: 0.9rem; line-height: 1.45; }
+.insights li svg { flex: none; margin-top: 2px; }
+.insights li.ruim { background: color-mix(in oklab, var(--neg) 9%, var(--sup)); color: color-mix(in oklab, var(--neg) 80%, var(--tinta)); }
+.insights li.atencao { background: color-mix(in oklab, var(--alerta) 10%, var(--sup)); color: color-mix(in oklab, var(--alerta) 70%, var(--tinta)); }
+.insights li.bom { background: color-mix(in oklab, var(--pos) 9%, var(--sup)); color: color-mix(in oklab, var(--pos) 75%, var(--tinta)); }
+
+.grafico .linha-atual { fill: none; stroke: var(--despesa); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico .linha-media { fill: none; stroke: var(--fraco); stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
+.grafico .linha-proj { fill: none; stroke: var(--despesa); stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.7; }
+.grafico .ponto-atual { fill: var(--despesa); stroke: var(--sup); stroke-width: 2; }
+.grafico .mira { stroke: var(--linha-forte); stroke-width: 1; }
+.grafico .eixo-zero { stroke: var(--linha-forte); stroke-width: 1; }
+.grafico .linha-meta { stroke: var(--pos); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.grafico .meta-txt { fill: var(--pos); font-size: 11px; font-weight: 600; }
+.barra-meio { fill: color-mix(in oklab, var(--acc) 40%, var(--sup)); }
+.barra-neg { fill: var(--neg); }
+.legenda .l-media { background: none; border-top: 2px dotted var(--fraco); height: 0; border-radius: 0; width: 14px; }
+.legenda .l-proj { background: none; border-top: 2px dashed var(--despesa); height: 0; border-radius: 0; width: 14px; }
+.legenda .l-meio { background: color-mix(in oklab, var(--acc) 40%, var(--sup)); }
+.legenda .l-neg { background: var(--neg); }
+
+.ritmo-resumo { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 0.9rem 0 0; }
+.ritmo-resumo dt { color: var(--mut); font-size: 0.8rem; }
+.ritmo-resumo dd { margin: 0.1rem 0 0; color: var(--tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pilha { display: flex; gap: 2px; height: 14px; border-radius: var(--r-pilula); overflow: hidden; background: var(--afundado); }
+.pilha i { display: block; height: 100%; min-width: 3px; transition: width 0.7s var(--ease-saida); }
+.pilha-legenda { display: grid; gap: 0.35rem; margin: 0.85rem 0 0; }
+.pilha-legenda > div { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.88rem; }
+.pilha-legenda dt { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--txt); }
+.pilha-legenda dt i { width: 10px; height: 10px; border-radius: 3px; }
+.pilha-legenda dd { margin: 0; color: var(--tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pilha-legenda dd small { color: var(--fraco); font-weight: 500; margin-left: 0.3rem; }
+.sub-titulo { font-size: 0.86rem; color: var(--mut); font-weight: 600; margin: 1.2rem 0 0.7rem; }
+.formiga { display: flex; gap: 0.5rem; align-items: flex-start; margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--linha); font-size: 0.86rem; color: var(--mut); }
+.formiga svg { flex: none; margin-top: 2px; color: var(--despesa); }
+.formiga b { color: var(--tinta); font-variant-numeric: tabular-nums; }
+
+.variacao { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.95rem; }
+.variacao-txt { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.88rem; }
+.variacao-txt span { color: var(--txt); }
+.variacao-txt b { display: inline-flex; align-items: center; gap: 0.2rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--tinta); }
+.variacao-txt b.sobe svg { color: var(--neg); }
+.variacao-txt b.desce svg { color: var(--pos); }
+.variacao-txt small { color: var(--fraco); font-weight: 500; margin-left: 0.35rem; }
+.variacao-trilho { position: relative; height: 8px; margin: 0.35rem 0 0.25rem; border-radius: var(--r-pilula); background: var(--afundado); }
+.variacao-trilho::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--linha-forte); border-radius: 1px; }
+.variacao-trilho i { position: absolute; top: 0; height: 100%; border-radius: var(--r-pilula); transition: width 0.7s var(--ease-saida); }
+.variacao-trilho i.sobe { left: 50%; background: var(--despesa); }
+.variacao-trilho i.desce { right: 50%; background: var(--acc); }
+.variacao > li > small { font-size: 0.78rem; }
+
 /* contas a pagar */
 .contas { list-style: none; margin: 0; padding: 0; }
 .contas li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.9rem; padding: 0.75rem 0; border-top: 1px solid var(--linha); }

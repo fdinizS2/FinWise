@@ -1,64 +1,10 @@
-import { useState, useMemo } from 'react';
-import { AlertTriangle, CheckCircle2, Plus, MessageCircle, CalendarClock } from 'lucide-react';
-import { consolidar, porCategoria, brl, mesAtual, mesLabel, mesCurto, ultimosMeses, hoje, regra502030 } from '../lib';
-import { SeletorMes, ValorHeroi, Situacao, useLargura, maiuscula } from '../ui';
+import { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Plus, CalendarClock } from 'lucide-react';
+import { consolidar, brl, mesAtual, mesLabel, mesCurto, hoje, regra502030 } from '../lib';
+import { SeletorMes, ValorHeroi, Situacao } from '../ui';
+import { ritmoDoMes, variacaoPorCategoria, perfilDeGastos, taxaDePoupanca, gerarInsights } from '../insights';
+import { ListaInsights, GraficoRitmo, VariacaoCategorias, PerfilGastos, GraficoPoupanca } from '../components/Insights';
 import Fita from '../components/Fita';
-
-/* Colunas agrupadas: receitas x despesas nos últimos 6 meses, com dica ao passar o mouse/tocar. */
-function GraficoMeses({ serie, mes }) {
-  const [ativo, setAtivo] = useState(null);
-  const [ref, W] = useLargura();
-  const H = 220, top = 12, base = 188, esq = 44;
-  const max = Math.max(1, ...serie.flatMap((s) => [s.totalEntradas, s.totalGastos]));
-  const passo = Math.pow(10, Math.floor(Math.log10(max)));
-  const teto = Math.ceil(max / passo) * passo;
-  const ticks = [0, 0.5, 1].map((f) => teto * f);
-  const y = (v) => base - (v / teto) * (base - top);
-  const larg = (W - esq) / serie.length;
-  const bw = Math.min(26, larg / 3.6);
-  const compacto = (v) => (v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : v.toLocaleString('pt-BR'));
-  const barra = (x, v, cls) => {
-    const h = Math.max(0, base - y(v));
-    if (h < 0.5) return null;
-    const r = Math.min(4, h); // ponta arredondada só no topo, ancorada na base
-    return <path className={cls} d={`M${x},${base} V${base - h + r} Q${x},${base - h} ${x + r},${base - h} H${x + bw - r} Q${x + bw},${base - h} ${x + bw},${base - h + r} V${base} Z`} />;
-  };
-  const s = ativo != null ? serie[ativo] : null;
-
-  return (
-    <div className="grafico" ref={ref} onMouseLeave={() => setAtivo(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Receitas e despesas nos últimos 6 meses">
-        {ticks.map((t) => (
-          <g key={t}>
-            <line className="grade-linha" x1={esq} x2={W} y1={y(t)} y2={y(t)} />
-            <text className="eixo-txt" x={esq - 8} y={y(t) + 4} textAnchor="end">{compacto(t)}</text>
-          </g>
-        ))}
-        {serie.map((m, i) => {
-          const cx = esq + larg * i + larg / 2;
-          return (
-            <g key={m.m} className={'coluna' + (ativo === i ? ' ativa' : '')}>
-              <rect className="faixa-hover" x={esq + larg * i + 4} y={top - 6} width={larg - 8} height={base - top + 6} rx="8" />
-              {barra(cx - bw - 1, m.totalEntradas, 'barra-in')}
-              {barra(cx + 1, m.totalGastos, 'barra-out')}
-              <text className={'mes-txt' + (m.m === mes ? ' atual' : '')} x={cx} y={base + 20} textAnchor="middle">{mesCurto(m.m)}</text>
-              <rect className="alvo" x={esq + larg * i} y={0} width={larg} height={H}
-                onMouseEnter={() => setAtivo(i)} onClick={() => setAtivo(ativo === i ? null : i)} />
-            </g>
-          );
-        })}
-      </svg>
-      {s && (
-        <div className="dica-grafico" style={{ left: `${((esq + larg * ativo + larg / 2) / W) * 100}%`, top: `${(Math.min(y(s.totalEntradas), y(s.totalGastos)) / H) * 100}%` }}>
-          <b>{maiuscula(mesLabel(s.m))}</b>
-          <div><span><i style={{ background: 'var(--acc)' }} />Receitas</span><span>{brl(s.totalEntradas)}</span></div>
-          <div><span><i style={{ background: 'var(--despesa)' }} />Despesas</span><span>{brl(s.totalGastos)}</span></div>
-          <div><span>Saldo</span><span>{brl(s.totalEntradas - s.totalGastos)}</span></div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function Dashboard({ db, user, acoes, toast, ir, novo }) {
   const [mes, setMes] = useState(mesAtual());
@@ -68,17 +14,17 @@ export default function Dashboard({ db, user, acoes, toast, ir, novo }) {
   const dados = useMemo(() => {
     const filtrado = db.transacoes.filter((t) => !cat || t.categoriaId === cat);
     const doMes = filtrado.filter((t) => t.data.slice(0, 7) === mes);
-    const gastosCat = porCategoria(doMes, db.categorias, 'GASTO');
+    // a regra 50-30-20 e a taxa de poupança olham o mês inteiro, sem o filtro de categoria
+    const regra = regra502030(db.transacoes.filter((t) => t.data.slice(0, 7) === mes), user.salario);
+    const ritmo = ritmoDoMes(filtrado, mes);
+    const variacao = variacaoPorCategoria(filtrado, mes, nomeCat);
+    const perfil = perfilDeGastos(filtrado, mes, nomeCat);
+    const poupanca = taxaDePoupanca(db.transacoes, mes, user.salario);
     return {
-      doMes,
-      c: consolidar(doMes),
-      gastosCat,
-      totalCat: gastosCat.reduce((s, g) => s + g.total, 0),
-      serie: ultimosMeses(mes).map((m) => ({ m, ...consolidar(filtrado.filter((t) => t.data.slice(0, 7) === m)) })),
-      // a regra 50-30-20 olha o mês inteiro, sem o filtro de categoria
-      regra: regra502030(db.transacoes.filter((t) => t.data.slice(0, 7) === mes), user.salario),
+      doMes, c: consolidar(doMes), regra, ritmo, variacao, perfil, poupanca,
+      insights: gerarInsights({ ritmo, variacao, perfil, poupanca, regra }),
     };
-  }, [db.transacoes, db.categorias, cat, mes, user.salario]);
+  }, [db.transacoes, db.categorias, cat, mes, user.salario]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Contas a pagar: todos os gastos em aberto, vencidos primeiro (independe do mês selecionado).
   const contas = db.transacoes
@@ -89,7 +35,7 @@ export default function Dashboard({ db, user, acoes, toast, ir, novo }) {
     if (await acoes.alternarSituacao(t, true)) toast('Conta marcada como paga.', 'ok', { rot: 'Desfazer', fn: () => acoes.alternarSituacao(t, false) });
   };
 
-  const { doMes, c, gastosCat, totalCat, serie, regra: r } = dados;
+  const { doMes, c, regra: r, ritmo, variacao, perfil, poupanca, insights } = dados;
   const primeiroNome = user.nome.split(' ')[0];
   const estourou = r.renda > 0 && r.pctCustos > 0.5;
 
@@ -166,28 +112,50 @@ export default function Dashboard({ db, user, acoes, toast, ir, novo }) {
             </section>
           )}
 
+          <section className="painel" style={{ marginTop: '1rem' }} aria-labelledby="insights-titulo">
+            <div className="painel-cab"><h2 id="insights-titulo">O que chama atenção</h2></div>
+            <div className="painel-corpo"><ListaInsights itens={insights} /></div>
+          </section>
+
           <section className="grade duas-col" style={{ marginTop: '1rem' }}>
             <div className="painel">
               <div className="painel-cab">
-                <h2>Receitas e despesas</h2>
-                <div className="legenda"><span><i className="l-in" />Receitas</span><span><i className="l-out" />Despesas</span></div>
+                <div>
+                  <h2>Ritmo de gastos</h2>
+                  <p>{ritmo.mesesBase.length ? `Acumulado do mês contra a média de ${ritmo.mesesBase.length} ${ritmo.mesesBase.length === 1 ? 'mês anterior' : 'meses anteriores'}.` : 'Acumulado do mês. A média aparece quando houver meses anteriores.'}</p>
+                </div>
+                <div className="legenda">
+                  <span><i className="l-out" />Este mês</span>
+                  {ritmo.media && <span><i className="l-media" />Média</span>}
+                  {ritmo.ehAtual && ritmo.projecao != null && ritmo.ate < ritmo.dias && <span><i className="l-proj" />Projeção</span>}
+                </div>
               </div>
-              <div className="painel-corpo"><GraficoMeses serie={serie} mes={mes} /></div>
+              <div className="painel-corpo">
+                <GraficoRitmo r={ritmo} />
+                <dl className="ritmo-resumo">
+                  <div><dt>{ritmo.ehAtual ? 'Gasto até hoje' : 'Gasto no mês'}</dt><dd>{brl(ritmo.gastoAteAgora)}</dd></div>
+                  {ritmo.ehAtual && ritmo.projecao != null && <div><dt>Projeção do mês</dt><dd>{brl(ritmo.projecao)}</dd></div>}
+                  {ritmo.mediaFim != null && <div><dt>Média mensal</dt><dd>{brl(ritmo.mediaFim)}</dd></div>}
+                </dl>
+              </div>
             </div>
             <div className="painel">
-              <div className="painel-cab"><h2>Despesas por categoria</h2></div>
-              <div className="painel-corpo">
-                {gastosCat.length === 0 ? <p className="mut">Sem despesas neste período.</p> : (
-                  <ul className="cats">
-                    {gastosCat.slice(0, 7).map((g) => (
-                      <li key={g.id}>
-                        <div><span>{g.nome}<small>{Math.round((g.total / totalCat) * 100)}%</small></span><b>{brl(g.total)}</b></div>
-                        <div className="trilho"><i style={{ width: (g.total / gastosCat[0].total) * 100 + '%' }} /></div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+              <div className="painel-cab"><div><h2>Essencial x supérfluo</h2><p>Separado pela categoria e pela descrição de cada gasto.</p></div></div>
+              <div className="painel-corpo"><PerfilGastos p={perfil} /></div>
+            </div>
+          </section>
+
+          <section className="grade duas-col" style={{ marginTop: '1rem' }}>
+            <div className="painel">
+              <div className="painel-cab">
+                <div><h2>Taxa de poupança</h2><p>Quanto da renda sobrou em cada mês. A regra 50-30-20 pede 50% (30% investir + 20% reserva).</p></div>
+                <div className="legenda"><span><i className="l-in" />Na meta</span><span><i className="l-meio" />Abaixo da meta</span><span><i className="l-neg" />Gastou mais que ganhou</span></div>
               </div>
+              <div className="painel-corpo"><GraficoPoupanca serie={poupanca} mes={mes} /></div>
+            </div>
+            <div className="painel">
+              <div className="painel-cab"><div><h2>O que mudou</h2><p>Categorias que mais se afastaram da sua média.</p></div></div>
+              <div className="painel-corpo"><VariacaoCategorias v={variacao} /></div>
             </div>
           </section>
         </>
@@ -224,11 +192,6 @@ export default function Dashboard({ db, user, acoes, toast, ir, novo }) {
         </div>
       </section>
 
-      {!user.telefone && (
-        <p className="aviso" style={{ marginTop: '1rem', display: 'flex', gap: '.4rem', alignItems: 'center' }}>
-          <MessageCircle size={14} />Cadastre seu WhatsApp no <button type="button" className="link" onClick={() => ir('perfil')}>perfil</button> para usar o assistente quando ele for lançado.
-        </p>
-      )}
     </>
   );
 }
