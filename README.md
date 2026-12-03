@@ -5,18 +5,15 @@ Sistema web de gestão financeira pessoal com a regra 50-30-20 (50% custos, 30% 
 | Pasta | O que é | Tecnologia |
 |---|---|---|
 | `finwise-frontend/` | Site (telas) | React + Vite + Axios |
-| `finwise-backend/` | API: regras de negócio, login e banco de dados | Java 25 + Spring Boot 4 + PostgreSQL |
-| `finwise-bot/` | Bot do WhatsApp | Python + Twilio + Gemini |
+| `finwise-backend/` | API: regras de negócio, login e banco de dados | Java 21 + Spring Boot 4 + PostgreSQL |
 
 ```
-Navegador ──> finwise-frontend ──┐
-                                 ├──> finwise-backend (API) ──> PostgreSQL
-WhatsApp ───> finwise-bot ───────┘        (endpoints /api/bot, ainda não ligados ao bot)
+Navegador ──> finwise-frontend (telas + assistente) ──> finwise-backend (API) ──> PostgreSQL
 ```
 
 ## Rodar no seu computador (modo desenvolvimento)
 
-Precisa de: **Java 25 ou mais novo** e **Node.js 20 ou mais novo**. Não precisa instalar banco de dados:
+Precisa de: **Java 21 ou mais novo** e **Node.js 20 ou mais novo**. Não precisa instalar banco de dados:
 no modo desenvolvimento a API usa o H2, um banco que roda dentro dela e grava na pasta `finwise-backend/data`.
 
 **1. Suba a API** (terminal 1)
