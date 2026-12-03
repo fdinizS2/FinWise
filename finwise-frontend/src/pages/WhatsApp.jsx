@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import { Send, RotateCw, MessageCircle, Info, Trash2 } from 'lucide-react';
 import { processar } from '../bot';
 import { uid } from '../lib';
@@ -8,9 +8,16 @@ import { uid } from '../lib';
 export default function Assistente({ db, update, user, toast, ir }) {
   const [numero, setNumero] = useState(user.telefone || '');
   const [txt, setTxt] = useState('');
-  const fim = useRef(null);
+  const lista = useRef(null);      // a caixa que rola
+  const primeira = useRef(true);   // ao abrir a página, vai direto ao fim sem animação
   const chat = db.chat || [];
-  useEffect(() => { fim.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [chat.length]);
+  useLayoutEffect(() => {
+    const el = lista.current;
+    if (!el) return;
+    const suave = !primeira.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: suave ? 'smooth' : 'auto' });
+    primeira.current = false;
+  }, [chat.length]);
 
   const enviar = (texto, wamid = uid()) => {
     if (!texto.trim()) return;
@@ -40,7 +47,7 @@ export default function Assistente({ db, update, user, toast, ir }) {
           <label className="esconder-cel">Seu número<input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="5511999999999" inputMode="tel" /></label>
           {chat.length > 0 && <button type="button" className="icone" onClick={limpar} aria-label="Apagar conversa"><Trash2 size={16} /></button>}
         </div>
-        <div className="chat-msgs" role="log" aria-live="polite">
+        <div className="chat-msgs" ref={lista} role="log" aria-live="polite">
           {chat.length === 0 && <p className="chat-vazio">Envie “menu” para ver as opções, ou escreva direto: “gastei 45,90 no mercado”.</p>}
           {chat.map((m) => (
             <div key={m.id} className={'bolha ' + (m.de === 'user' ? 'eu' : 'bot')}>
@@ -51,7 +58,6 @@ export default function Assistente({ db, update, user, toast, ir }) {
               </small>
             </div>
           ))}
-          <div ref={fim} />
         </div>
         <div className="chat-rapido">{['menu', '1', '2', '3', '4', 'gastei 32 no almoço', 'recebi 500 de freelance'].map((x) => <button type="button" key={x} onClick={() => enviar(x)}>{x}</button>)}</div>
         <form className="chat-form" onSubmit={(e) => { e.preventDefault(); enviar(txt); }}>

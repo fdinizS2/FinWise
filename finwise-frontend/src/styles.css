@@ -159,13 +159,20 @@ button { cursor: pointer; }
    ========================================================================= */
 .app { display: grid; grid-template-columns: var(--lateral) minmax(0, 1fr); min-height: 100dvh; }
 
-/* barra lateral: material mais "pesado" que o conteúdo, separa a estrutura */
 .lateral {
   position: sticky; top: 0; height: 100dvh;
-  display: flex; flex-direction: column; gap: 0.25rem;
+  display: flex; flex-direction: column;
   padding: 1.1rem 0.85rem 1rem;
   border-right: 1px solid var(--linha);
   background: color-mix(in oklab, var(--sup-2) 70%, var(--bg));
+}
+/* parte do meio: só os links rolam quando a tela é baixa */
+.lateral-rolagem {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column; gap: 0.25rem;
+  overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 -0.85rem; padding: 0 0.85rem 0.5rem;
+  scrollbar-width: thin;
 }
 .marca {
   display: inline-flex; align-items: baseline; gap: 0;
@@ -187,7 +194,7 @@ button { cursor: pointer; }
 .nav-item[aria-current='page'] { background: var(--sup); color: var(--tinta); font-weight: 600; box-shadow: var(--sh-1), 0 0 0 1px var(--linha); }
 .nav-item[aria-current='page'] svg { color: var(--acc); }
 .nav-item .selo { margin-left: auto; }
-.lateral-pe { margin-top: auto; display: flex; flex-direction: column; gap: 0.5rem; }
+.lateral-pe { flex: none; display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--linha); }
 .usuario {
   display: flex; align-items: center; gap: 0.65rem; width: 100%;
   padding: 0.55rem; border-radius: var(--r-bloco); border: 1px solid transparent;
@@ -784,6 +791,14 @@ input[type='number']::-webkit-inner-spin-button { opacity: 0.5; }
   .grade.duas-col { grid-template-columns: minmax(0, 1fr); }
   .saldo { grid-template-columns: minmax(0, 1fr); }
   .perfil-grade { grid-template-columns: minmax(0, 1fr); }
+}
+/* telas baixas (notebook com zoom, janela pequena): barra lateral mais compacta */
+@media (max-height: 760px) and (min-width: 861px) {
+  .lateral { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  .marca { padding-bottom: 0.6rem; }
+  .nav-grupo { margin-top: 0.6rem; padding-bottom: 0.2rem; }
+  .nav-item { padding-top: 0.42rem; padding-bottom: 0.42rem; }
+  .lateral-pe { gap: 0.25rem; padding-top: 0.5rem; }
 }
 
 @media (max-width: 860px) {

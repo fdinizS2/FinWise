@@ -334,16 +334,18 @@ function Shell({ user, setUser, toast, aparencia, mudarAparencia }) {
     <div className="app">
       <aside className="lateral">
         <button type="button" className="marca" onClick={() => ir('painel')} aria-label="FinWise, ir para o painel">Fin<b>Wise</b></button>
-        {grupos.map(([g, titulo]) => (
-          <nav key={g} className="nav" aria-label={titulo || 'Principal'}>
-            {titulo && <div className="nav-grupo">{titulo}</div>}
-            {PAGINAS.filter((p) => p.grupo === g).map(({ id, rot, Icon, selo }) => (
-              <button key={id} type="button" className="nav-item" aria-current={pag === id ? 'page' : undefined} onClick={() => ir(id)}>
-                <Icon size={18} /><span>{rot}</span>{selo && <span className="selo">{selo}</span>}
-              </button>
-            ))}
-          </nav>
-        ))}
+                <div className="lateral-rolagem">
+          {grupos.map(([g, titulo]) => (
+            <nav key={g} className="nav" aria-label={titulo || 'Principal'}>
+              {titulo && <div className="nav-grupo">{titulo}</div>}
+              {PAGINAS.filter((p) => p.grupo === g).map(({ id, rot, Icon, selo }) => (
+                <button key={id} type="button" className="nav-item" aria-current={pag === id ? 'page' : undefined} onClick={() => ir(id)}>
+                  <Icon size={18} /><span>{rot}</span>{selo && <span className="selo">{selo}</span>}
+                </button>
+              ))}
+            </nav>
+          ))}
+        </div>
         <div className="lateral-pe">
           <button type="button" className="usuario" onClick={() => ir('perfil')} title="Abrir perfil">
             <span className="avatar" aria-hidden="true">{iniciais(user.nome)}</span>
